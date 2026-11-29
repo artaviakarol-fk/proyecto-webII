@@ -153,4 +153,16 @@ describe('collecting at the register', () => {
     expect(api.chargeCash).toHaveBeenCalledWith('s1')
     expect(api.chargeAtRegister).not.toHaveBeenCalled()
   })
+
+  it('shows the products a few at a time', async () => {
+    const many = Array.from({ length: 12 }, (_, n) => ({ ...milk, id: `p${n}`, codigo: `C${n}`, nombre: `Producto ${n}` }))
+    vi.mocked(api.listProducts).mockResolvedValue(many as never)
+    const w = mount(CajaView)
+    await flushPromises()
+    expect(w.findAll('ul.products li')).toHaveLength(10)
+    expect(w.text()).toContain('1–10 de 12')
+
+    await w.findAll('.pager button')[1]!.trigger('click')
+    expect(w.findAll('ul.products li')).toHaveLength(2)
+  })
 })

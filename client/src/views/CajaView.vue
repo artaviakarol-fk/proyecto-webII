@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 
+import PagerBar from '@/components/PagerBar.vue'
 import StateBox from '@/components/StateBox.vue'
 import { useAsync } from '@/composables/useAsync'
+import { usePager } from '@/composables/usePager'
 import * as api from '@/services/api'
 import type { Product, SaleDraft } from '@/services/types'
 import { draftLines, draftNotFound, mergeDraftIntoCart, type CartLine } from '@/utils/draft'
@@ -15,6 +17,12 @@ const MAX_TEXT = 500
 
 const search = ref('')
 const products = useAsync(() => api.listProducts(search.value))
+// The till shows a few products at a time; a new search starts again from the first page.
+const productsPager = usePager(() => products.data.value ?? [])
+watch(
+  () => products.data.value,
+  () => productsPager.setPage(1),
+)
 const customers = useAsync(() => api.listCustomers())
 
 const dictation = ref('')
@@ -183,7 +191,7 @@ onMounted(products.run)
         @retry="products.run"
       >
         <ul class="products">
-          <li v-for="p in products.data.value" :key="p.id">
+          <li v-for="p in productsPager.visible.value" :key="p.id">
             <span
               >{{ p.nombre }} <small class="muted">{{ p.codigo }}</small></span
             >
@@ -193,6 +201,7 @@ onMounted(products.run)
             </button>
           </li>
         </ul>
+        <PagerBar :pager="productsPager" noun="Productos" />
       </StateBox>
     </section>
 

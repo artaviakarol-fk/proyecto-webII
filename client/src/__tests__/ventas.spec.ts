@@ -111,4 +111,23 @@ describe('VentasView', () => {
     await flushPromises()
     expect(w.text()).toContain('La venta ya fue anulada.')
   })
+
+  it('lets the person choose how many sales to see', async () => {
+    api.listSales.mockResolvedValue({ data: [summary], meta: { pagina: 1, por_pagina: 15, total: 40, ultima_pagina: 3 } })
+    const w = mount(VentasView)
+    await flushPromises()
+    expect(api.listSales).toHaveBeenLastCalledWith(expect.objectContaining({ porPagina: 15, pagina: 1 }))
+    expect(w.text()).toContain('40 ventas')
+
+    await w.find('select[aria-label="Ventas por página"]').setValue(25)
+    await flushPromises()
+    expect(api.listSales).toHaveBeenLastCalledWith(expect.objectContaining({ porPagina: 25, pagina: 1 }))
+  })
+
+  it('does not offer the size when there are few sales', async () => {
+    api.listSales.mockResolvedValue(page([summary]))
+    const w = mount(VentasView)
+    await flushPromises()
+    expect(w.find('select[aria-label="Ventas por página"]').exists()).toBe(false)
+  })
 })
