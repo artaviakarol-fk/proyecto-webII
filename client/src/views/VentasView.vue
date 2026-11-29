@@ -11,8 +11,14 @@ import { paymentLabel } from '@/utils/register'
 const estado = ref<SaleStatus | ''>('')
 const fecha = ref('')
 const page = ref(1)
+const pageSize = ref(15)
 const sales = useAsync(() =>
-  listSales({ estado: estado.value || undefined, fecha: fecha.value || undefined, pagina: page.value }),
+  listSales({
+    estado: estado.value || undefined,
+    fecha: fecha.value || undefined,
+    pagina: page.value,
+    porPagina: pageSize.value,
+  }),
 )
 
 // The sale the user opened to see its lines, and the one waiting for the "yes, cancel it" confirmation.
@@ -58,7 +64,7 @@ function goToPage(next: number) {
 }
 
 onMounted(sales.run)
-watch([estado, fecha], () => {
+watch([estado, fecha, pageSize], () => {
   page.value = 1
   detail.value = null
   notice.value = null
@@ -107,6 +113,19 @@ watch([estado, fecha], () => {
             </tr>
           </tbody>
         </table>
+        <div v-if="(sales.data.value?.meta.total ?? 0) > 10" class="pager">
+          <label>
+            Mostrar
+            <select v-model.number="pageSize" aria-label="Ventas por página">
+              <option :value="10">10</option>
+              <option :value="15">15</option>
+              <option :value="25">25</option>
+              <option :value="50">50</option>
+            </select>
+            por página
+          </label>
+          <span class="muted">{{ sales.data.value?.meta.total }} ventas</span>
+        </div>
         <nav v-if="(sales.data.value?.meta.ultima_pagina ?? 1) > 1" class="pager" aria-label="Páginas">
           <button type="button" :disabled="page <= 1" @click="goToPage(page - 1)">Anterior</button>
           <span class="muted">Página {{ page }} de {{ sales.data.value?.meta.ultima_pagina }}</span>
@@ -164,6 +183,7 @@ th, td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var
 tr.selected { background: var(--verde-suave); }
 .chip.anulada { background: #fde2e2; color: var(--danger); }
 .chip.abierta { background: #fff1e0; color: var(--naranja-fuerte); }
+.pager label { display: flex; align-items: center; gap: 0.4rem; }
 .pager { display: flex; gap: 1rem; align-items: center; justify-content: center; margin-top: 1rem; }
 .lines { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; gap: 0.3rem; }
 .lines li { display: flex; justify-content: space-between; gap: 1rem; }

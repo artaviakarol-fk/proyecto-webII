@@ -111,9 +111,11 @@ export const buy = (body: PurchaseRequest) =>
 export const getPurchasePayment = (saleId: string) =>
   request<One<Payment>>('GET', `/compras/${saleId}/pago`).then((r) => r.data)
 
-export const listSales = (filters: { estado?: SaleStatus; fecha?: string; pagina?: number } = {}) =>
+export const listSales = (
+  filters: { estado?: SaleStatus; fecha?: string; pagina?: number; porPagina?: number } = {},
+) =>
   request<Page<SaleSummary>>('GET', '/ventas', {
-    query: { estado: filters.estado, fecha: filters.fecha, pagina: filters.pagina ?? 1, por_pagina: 15 },
+    query: { estado: filters.estado, fecha: filters.fecha, pagina: filters.pagina ?? 1, por_pagina: filters.porPagina ?? 15 },
   })
 
 export const getSale = (saleId: string) =>
