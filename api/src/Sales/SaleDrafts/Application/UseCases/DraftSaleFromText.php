@@ -13,6 +13,7 @@ use Src\Sales\SaleDrafts\Application\DTOs\DraftLine;
 use Src\Sales\SaleDrafts\Application\DTOs\DraftProduct;
 use Src\Sales\SaleDrafts\Application\DTOs\InterpretedItem;
 use Src\Sales\SaleDrafts\Application\DTOs\SaleDraft;
+use Src\Sales\SaleDrafts\Domain\Exceptions\SaleTextIsNotASaleException;
 use Src\Sales\SaleDrafts\Domain\Services\NameMatcher;
 use Src\Sales\SaleDrafts\Domain\ValueObjects\SaleText;
 use Src\Shared\Domain\Contracts\NegocioContext;
@@ -36,7 +37,10 @@ final readonly class DraftSaleFromText
         private DraftCustomers $customers,
     ) {}
 
-    /** Build the draft; if the provider fails or answers something invalid, the exception says so and nothing changes. */
+    /**
+     * Build the draft; if the provider fails or answers something invalid, the exception says so and nothing changes.
+     * A text that mentions no product ("hola") is the cashier's to fix, so it is a 422 and not a failure of the provider.
+     */
     public function execute(string $text, DateTimeImmutable $at): SaleDraft
     {
         $text = new SaleText($text);
@@ -45,9 +49,13 @@ final readonly class DraftSaleFromText
 
         $interpreted = $this->interpreter->interpret(
             $text,
-            array_map(fn (DraftProduct $product): string => $product->name, $products),
-            array_map(fn (DraftCustomer $customer): string => $customer->name, $customers),
+            $this->mentionedFirst($text->value, array_map(fn (DraftProduct $product): string => $product->name, $products)),
+            $this->mentionedFirst($text->value, array_map(fn (DraftCustomer $customer): string => $customer->name, $customers)),
         );
+
+        if ($interpreted->items === []) {
+            throw SaleTextIsNotASaleException::noProducts();
+        }
 
         $warnings = [];
         [$lines, $notFound] = $this->lines($interpreted->items, $products, $warnings);
@@ -61,7 +69,20 @@ final readonly class DraftSaleFromText
     }
 
     /**
-     * Match each product the cashier named with one of the catalog, and check its stock.
+     * The names the text mentions go first, so a big catalog cut by the provider never leaves them out.
+     *
+     * @param  list<string>  $names
+     * @return list<string>
+     */
+    private function mentionedFirst(string $text, array $names): array
+    {
+        $mentioned = array_filter($names, fn (string $name): bool => NameMatcher::mentions($text, $name));
+
+        return [...array_values($mentioned), ...array_values(array_diff_key($names, $mentioned))];
+    }
+
+    /**
+     * Match each product the cashier named with one of the catalog, join repeated products in one line and check the stock.
      *
      * @param  list<InterpretedItem>  $items
      * @param  list<DraftProduct>  $products
@@ -76,9 +97,9 @@ final readonly class DraftSaleFromText
             $byName[$product->name] = $product;
         }
 
-        $lines = [];
+        /** @var array<string, array{product: DraftProduct, written: string, quantity: int, times: int}> $found */
+        $found = [];
         $notFound = [];
-        $used = [];
 
         foreach ($items as $item) {
             $match = NameMatcher::best($item->product, $byName);
@@ -90,24 +111,33 @@ final readonly class DraftSaleFromText
                 continue;
             }
 
-            [$product, $ambiguous] = $match;
+            [$product, $ambiguous, $partial] = $match;
 
             if ($ambiguous) {
                 $warnings[] = "\"{$item->product}\" se parece a varios productos; revise que {$product->name} sea el correcto.";
+            } elseif ($partial) {
+                $warnings[] = "\"{$item->product}\" coincide solo en parte con {$product->name}; revise que sea el correcto.";
             }
 
-            if (isset($used[$product->id])) {
-                $warnings[] = "{$product->name} aparece más de una vez; júntelo en una sola línea.";
+            $found[$product->id] ??= ['product' => $product, 'written' => $item->product, 'quantity' => 0, 'times' => 0];
+            $found[$product->id]['quantity'] += $item->quantity;
+            $found[$product->id]['times']++;
+        }
+
+        $lines = [];
+
+        foreach ($found as ['product' => $product, 'written' => $written, 'quantity' => $quantity, 'times' => $times]) {
+            if ($times > 1) {
+                $warnings[] = "{$product->name} aparece más de una vez; se juntó en una sola línea de {$quantity}.";
             }
 
-            $used[$product->id] = true;
-            $enough = $item->quantity <= $product->sellable;
+            $enough = $quantity <= $product->sellable;
 
             if (! $enough) {
-                $warnings[] = "No alcanza el stock de {$product->name}: se piden {$item->quantity} y hay {$product->sellable} para vender.";
+                $warnings[] = "No alcanza el stock de {$product->name}: se piden {$quantity} y hay {$product->sellable} para vender.";
             }
 
-            $lines[] = new DraftLine($product, $item->product, $item->quantity, $product->price->times($item->quantity), $enough);
+            $lines[] = new DraftLine($product, $written, $quantity, $product->price->times($quantity), $enough);
         }
 
         if ($lines === []) {
@@ -143,10 +173,12 @@ final readonly class DraftSaleFromText
             return null;
         }
 
-        [$customer, $ambiguous] = $match;
+        [$customer, $ambiguous, $partial] = $match;
 
         if ($ambiguous) {
             $warnings[] = "\"{$written}\" se parece a varios clientes; revise que {$customer->name} sea el correcto.";
+        } elseif ($partial) {
+            $warnings[] = "\"{$written}\" coincide solo en parte con {$customer->name}; revise que sea el cliente correcto.";
         }
 
         return $customer;
