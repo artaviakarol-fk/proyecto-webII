@@ -184,6 +184,8 @@ Cuentas de demostración (`php artisan db:seed`, contraseña `password`, datos f
 | Plataforma | `jania@tuminisuper.test` | superadmin |
 | Plataforma | `karol@tuminisuper.test` | superadmin |
 
+> **Datos personales:** todos los datos de prueba son ficticios y no corresponden a personas reales. Esto importa porque el borrador de venta con IA envía a Google Gemini los nombres de los productos y de los clientes de fiado del negocio; por eso nunca deben cargarse nombres reales.
+
 La pantalla de inicio de sesión no muestra estas cuentas; para probar como cliente, cree una en "Crear cuenta de cliente".
 
 ## Flujo de trabajo
