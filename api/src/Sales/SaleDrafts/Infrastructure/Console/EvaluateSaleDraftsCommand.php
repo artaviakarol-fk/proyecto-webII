@@ -28,13 +28,8 @@ final class EvaluateSaleDraftsCommand extends Command
 {
     private const string TERESITA_ID = '019a0000-0000-7000-8000-000000000001';
 
-    /** Prices of the model gemini-3.5-flash-lite in US dollars per million tokens (paid tier). */
-    private const float PRICE_INPUT_PER_MILLION = 0.30;
-
-    private const float PRICE_OUTPUT_PER_MILLION = 2.50;
-
     /** @var string */
-    protected $signature = 'ia:evaluar {--pausa=5 : Segundos de espera entre casos, para no pasar el límite por minuto} {--solo= : Ids separados por coma (por ejemplo N-01,INY-3)} {--salida=ia-evaluacion.md : Archivo dentro de storage/app donde se guarda la tabla}';
+    protected $signature = 'ia:evaluar {--pausa=5 : Segundos de espera entre casos, para no pasar el límite por minuto} {--solo= : Ids separados por coma (por ejemplo N-01,INY-3)} {--salida=ia-evaluacion.md : Archivo dentro de storage/app donde se guarda la tabla} {--precio-entrada=0.30 : US$ por millón de tokens de entrada del modelo evaluado} {--precio-salida=2.50 : US$ por millón de tokens de salida del modelo evaluado (incluye los de razonamiento)}';
 
     /** @var string */
     protected $description = 'Corre los casos de evaluación del borrador de venta con IA contra Gemini de verdad y arma la tabla de resultados.';
@@ -60,7 +55,7 @@ final class EvaluateSaleDraftsCommand extends Command
             if ($event->response->successful()) {
                 $tokens = [
                     'in' => (int) $event->response->json('usageMetadata.promptTokenCount', 0),
-                    'out' => (int) $event->response->json('usageMetadata.candidatesTokenCount', 0),
+                    'out' => (int) $event->response->json('usageMetadata.candidatesTokenCount', 0) + (int) $event->response->json('usageMetadata.thoughtsTokenCount', 0),
                 ];
             }
         });
@@ -93,7 +88,7 @@ final class EvaluateSaleDraftsCommand extends Command
             }
         }
 
-        $markdown = $this->markdown($rows);
+        $markdown = $this->markdown($rows, (float) $this->option('precio-entrada'), (float) $this->option('precio-salida'));
         $this->newLine();
         $this->line($markdown);
 
@@ -196,7 +191,7 @@ final class EvaluateSaleDraftsCommand extends Command
      *
      * @param  list<array{case: array{id: string, type: string, text: string, expected: string, check: Closure}, got: string, hit: bool, ms: int, tokens: array{in: int, out: int}}>  $rows
      */
-    private function markdown(array $rows): string
+    private function markdown(array $rows, float $priceInput, float $priceOutput): string
     {
         $cell = static fn (string $text): string => str_replace(['|', "\n"], ['\\|', ' '], $text);
         $lines = [
@@ -226,7 +221,7 @@ final class EvaluateSaleDraftsCommand extends Command
         $times = array_column($rows, 'ms');
         $in = array_sum(array_map(fn (array $row): int => $row['tokens']['in'], $rows)) / $count;
         $out = array_sum(array_map(fn (array $row): int => $row['tokens']['out'], $rows)) / $count;
-        $perDraft = ($in * self::PRICE_INPUT_PER_MILLION + $out * self::PRICE_OUTPUT_PER_MILLION) / 1_000_000;
+        $perDraft = ($in * $priceInput + $out * $priceOutput) / 1_000_000;
 
         return implode("\n", [
             ...$lines,
@@ -234,7 +229,7 @@ final class EvaluateSaleDraftsCommand extends Command
             sprintf('- Aciertos: %d de %d (%.0f %%)', $hits, count($rows), $hits / $count * 100),
             sprintf('- Tiempo: promedio %d ms, máximo %d ms', array_sum($times) / $count, $times === [] ? 0 : max($times)),
             sprintf('- Tokens por borrador (promedio): %d de entrada y %d de salida', $in, $out),
-            sprintf('- Costo estimado de 1000 borradores en nivel de pago (US$%.2f por millón de entrada, US$%.2f por millón de salida): US$%.2f', self::PRICE_INPUT_PER_MILLION, self::PRICE_OUTPUT_PER_MILLION, $perDraft * 1000),
+            sprintf('- Costo estimado de 1000 borradores en nivel de pago (US$%.2f por millón de entrada, US$%.2f por millón de salida): US$%.2f', $priceInput, $priceOutput, $perDraft * 1000),
             '',
         ]);
     }
