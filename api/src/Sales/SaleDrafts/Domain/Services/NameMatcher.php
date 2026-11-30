@@ -20,7 +20,8 @@ final class NameMatcher
      * @template T
      *
      * @param  array<string, T>  $candidates  name => candidate
-     * @return array{0: T, 1: bool}|null the candidate, and whether another one matched just as many words (ambiguous)
+     * @return array{0: T, 1: bool, 2: bool}|null the candidate, whether another one matched just as many words (ambiguous)
+     *                                            and whether only some of the written words were found (partial)
      */
     public static function best(string $written, array $candidates): ?array
     {
@@ -48,7 +49,15 @@ final class NameMatcher
         usort($scores, fn (array $a, array $b): int => [$b[0], $b[1]] <=> [$a[0], $a[1]]);
         $tied = isset($scores[1]) && abs($scores[0][0] - $scores[1][0]) < 0.0001;
 
-        return [$scores[0][2], $tied];
+        return [$scores[0][2], $tied, $scores[0][0] < 1.0];
+    }
+
+    /** Whether a name shares at least one meaningful word with a text: "anote 2 leches" mentions "Leche entera 1 L". */
+    public static function mentions(string $text, string $name): bool
+    {
+        $words = self::words($text);
+
+        return $words !== [] && self::share(self::words($name), $words) > 0;
     }
 
     /**
@@ -59,6 +68,10 @@ final class NameMatcher
      */
     private static function share(array $wanted, array $words): float
     {
+        if ($wanted === []) {
+            return 0.0;
+        }
+
         $found = 0;
 
         foreach ($wanted as $word) {

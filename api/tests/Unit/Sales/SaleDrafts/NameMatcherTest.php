@@ -57,6 +57,28 @@ final class NameMatcherTest extends TestCase
         $this->assertTrue($match[1]);
     }
 
+    /**
+     * Audit (point 5): "arroz con pollo" shares only "arroz" with "Arroz 1 kg". It is still proposed, but marked as a
+     * partial match so the cashier is warned instead of getting a product that may not be the one they meant.
+     */
+    public function test_a_match_on_only_some_of_the_words_is_marked_as_partial(): void
+    {
+        $match = NameMatcher::best('arroz con pollo', self::CATALOG);
+
+        $this->assertSame('arroz', $match[0] ?? null);
+        $this->assertTrue($match[2] ?? false);
+        $this->assertFalse(NameMatcher::best('leche entera', self::CATALOG)[2] ?? true);
+        $this->assertFalse(NameMatcher::best('2 panes', self::CATALOG)[2] ?? true);
+    }
+
+    /** A name of the catalog that shares a word with the text is mentioned in it; used to send those names first. */
+    public function test_knows_whether_a_name_is_mentioned_in_a_text(): void
+    {
+        $this->assertTrue(NameMatcher::mentions('anote 2 leches y 1 pan', 'Leche entera 1 L'));
+        $this->assertTrue(NameMatcher::mentions('anote 2 leches y 1 pan', 'Pan cuadrado'));
+        $this->assertFalse(NameMatcher::mentions('anote 2 leches y 1 pan', 'Arroz 1 kg'));
+    }
+
     /** Customers are found with or without accents and courtesy words, and a different name is not forced. */
     public function test_finds_the_customer(): void
     {

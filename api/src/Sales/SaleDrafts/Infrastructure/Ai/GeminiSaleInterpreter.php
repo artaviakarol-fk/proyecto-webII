@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Sales\SaleDrafts\Infrastructure\Ai;
 
+use Carbon\CarbonInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
@@ -23,12 +24,22 @@ use Throwable;
  *
  * The model is asked for JSON that follows a response schema, so the answer is structured data and never a
  * conversation. That JSON is validated again with the Laravel validator before it is used. Every call has a
- * timeout and one retry for network or provider errors; whatever goes wrong becomes a
- * SaleInterpreterUnavailableException, so the manual flow keeps working.
+ * timeout and is retried once on network or provider errors, and the next model of the list is tried if one
+ * fails, all inside a total budget so the cashier never waits more than about TOTAL_BUDGET_SECONDS. Whatever
+ * goes wrong becomes a SaleInterpreterUnavailableException, so the manual flow keeps working. Each answer logs
+ * the tokens and the time it took, to measure the cost.
  */
 final readonly class GeminiSaleInterpreter implements SaleInterpreter
 {
     private const int TIMEOUT_SECONDS = 8;
+
+    private const int CONNECT_TIMEOUT_SECONDS = 3;
+
+    /** The most the cashier waits for a draft, counting retries and fallback models. */
+    private const int TOTAL_BUDGET_SECONDS = 12;
+
+    /** Below this many seconds left, no new call is started: it would be cut before the model could answer. */
+    private const int MIN_SECONDS_FOR_A_CALL = 2;
 
     private const int MAX_NAMES = 200;
 
@@ -52,15 +63,28 @@ final readonly class GeminiSaleInterpreter implements SaleInterpreter
         }
 
         $payload = $this->payload($text, $productNames, $customerNames);
+        $deadline = now()->addSeconds(self::TOTAL_BUDGET_SECONDS);
 
         foreach ([$this->model, ...$this->fallbackModels] as $model) {
+            $left = $this->secondsLeft($deadline);
+
+            if ($left < self::MIN_SECONDS_FOR_A_CALL) {
+                Log::warning('El asistente de IA no respondió a tiempo.', ['modelo' => $model, 'presupuesto_s' => self::TOTAL_BUDGET_SECONDS]);
+
+                break;
+            }
+
+            $startedAt = now();
+
             try {
                 $response = Http::withHeaders(['x-goog-api-key' => $this->apiKey])
                     ->acceptJson()
                     ->asJson()
-                    ->timeout(self::TIMEOUT_SECONDS)
-                    ->retry(2, 500, fn (Throwable $error): bool => $error instanceof ConnectionException
-                        || ($error instanceof RequestException && in_array($error->response->status(), [429, 500, 502, 503, 504], true)))
+                    ->connectTimeout(min(self::CONNECT_TIMEOUT_SECONDS, $left))
+                    ->timeout(min(self::TIMEOUT_SECONDS, $left))
+                    ->retry(2, 500, fn (Throwable $error): bool => $this->secondsLeft($deadline) >= self::MIN_SECONDS_FOR_A_CALL
+                        && ($error instanceof ConnectionException
+                            || ($error instanceof RequestException && in_array($error->response->status(), [429, 500, 502, 503, 504], true))))
                     ->post($this->endpoint($model), $payload);
             } catch (ConnectionException|RequestException $error) {
                 Log::warning('El asistente de IA no respondió.', ['modelo' => $model, 'error' => $error->getMessage()]);
@@ -74,10 +98,39 @@ final readonly class GeminiSaleInterpreter implements SaleInterpreter
                 continue;
             }
 
+            Log::info('El asistente de IA respondió.', [
+                'modelo' => $model,
+                'ms' => (int) round($startedAt->diffInMilliseconds(now())),
+                'tokens_entrada' => (int) $response->json('usageMetadata.promptTokenCount', 0),
+                'tokens_salida' => (int) $response->json('usageMetadata.candidatesTokenCount', 0),
+                'tokens_total' => (int) $response->json('usageMetadata.totalTokenCount', 0),
+            ]);
+
             return $this->validated($response);
         }
 
         throw SaleInterpreterUnavailableException::unavailable();
+    }
+
+    /** Whole seconds left before the deadline of the request, never negative. */
+    private function secondsLeft(CarbonInterface $deadline): int
+    {
+        return max(0, (int) floor(now()->diffInSeconds($deadline, false)));
+    }
+
+    /**
+     * Names of the negocio as plain lines: no line breaks or control characters that could pass for new instructions.
+     *
+     * @param  list<string>  $names
+     */
+    private function lines(array $names): string
+    {
+        $clean = array_map(
+            fn (string $name): string => mb_substr(trim((string) preg_replace('/[\p{Cc}\s]+/u', ' ', $name)), 0, 120),
+            array_slice($names, 0, self::MAX_NAMES),
+        );
+
+        return implode("\n", $clean);
     }
 
     /** The address of generateContent for a model. */
@@ -95,8 +148,8 @@ final readonly class GeminiSaleInterpreter implements SaleInterpreter
      */
     private function payload(SaleText $text, array $productNames, array $customerNames): array
     {
-        $catalog = implode("\n", array_slice($productNames, 0, self::MAX_NAMES));
-        $customers = implode("\n", array_slice($customerNames, 0, self::MAX_NAMES));
+        $catalog = $this->lines($productNames);
+        $customers = $this->lines($customerNames);
 
         return [
             'systemInstruction' => ['parts' => [['text' => <<<PROMPT
@@ -104,6 +157,7 @@ final readonly class GeminiSaleInterpreter implements SaleInterpreter
                 Reglas:
                 - Responde solo con el JSON del esquema, nunca con texto.
                 - Una línea por producto mencionado. Si el producto coincide claramente con uno del catálogo, escribe el nombre del catálogo; si no, cópialo tal como lo escribió el cajero. No inventes productos.
+                - Si el texto no menciona ningún producto (un saludo, una pregunta), lineas va vacío.
                 - La cantidad es un entero desde 1; si no se dice, es 1.
                 - metodo_pago es "fiado" si dice fiado, anote, apunte o a la cuenta; "efectivo" si dice efectivo o de contado; null si no lo dice.
                 - cliente es el nombre de la persona a quien se le anota, como aparece en la lista de clientes si coincide claramente; null si no se menciona.
@@ -156,7 +210,7 @@ final readonly class GeminiSaleInterpreter implements SaleInterpreter
         $validator = Validator::make(is_array($data) ? $data : [], [
             'cliente' => ['present', 'nullable', 'string', 'max:120'],
             'metodo_pago' => ['present', 'nullable', 'in:efectivo,fiado'],
-            'lineas' => ['required', 'array', 'min:1', 'max:30'],
+            'lineas' => ['present', 'array', 'max:30'],
             'lineas.*.producto' => ['required', 'string', 'max:120'],
             'lineas.*.cantidad' => ['required', 'integer', 'min:1', 'max:999'],
         ]);
