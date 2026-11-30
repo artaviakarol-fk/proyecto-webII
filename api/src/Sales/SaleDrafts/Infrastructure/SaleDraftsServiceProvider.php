@@ -9,6 +9,7 @@ use Src\Sales\SaleDrafts\Application\Contracts\DraftCatalog;
 use Src\Sales\SaleDrafts\Application\Contracts\DraftCustomers;
 use Src\Sales\SaleDrafts\Application\Contracts\SaleInterpreter;
 use Src\Sales\SaleDrafts\Infrastructure\Ai\GeminiSaleInterpreter;
+use Src\Sales\SaleDrafts\Infrastructure\Console\EvaluateSaleDraftsCommand;
 use Src\Sales\SaleDrafts\Infrastructure\Credit\CreditDraftCustomers;
 use Src\Sales\SaleDrafts\Infrastructure\Persistence\DatabaseDraftCatalog;
 
@@ -33,5 +34,13 @@ final class SaleDraftsServiceProvider extends ServiceProvider
             config()->string('services.gemini.base_url'),
             array_values(array_filter(array_map(trim(...), explode(',', config()->string('services.gemini.fallback_models', ''))))),
         ));
+    }
+
+    /** Register the command that runs the evaluation cases against the real provider. */
+    public function boot(): void
+    {
+        if ($this->app->runningInConsole()) {
+            $this->commands([EvaluateSaleDraftsCommand::class]);
+        }
     }
 }
