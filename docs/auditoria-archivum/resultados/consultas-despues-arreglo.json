@@ -1,0 +1,142 @@
+[
+ {
+  "ruta": "Vitrina: perfil de tienda",
+  "path": "/tiendas/archivumparfums",
+  "status": 200,
+  "consultas": 7,
+  "de_control": 5,
+  "ms_mediana": 21.6,
+  "bytes": 186,
+  "elementos": null
+ },
+ {
+  "ruta": "Vitrina: lista de perfumes",
+  "path": "/tiendas/archivumparfums/perfumes",
+  "status": 200,
+  "consultas": 10,
+  "de_control": 5,
+  "ms_mediana": 35.3,
+  "bytes": 11037,
+  "elementos": 20
+ },
+ {
+  "ruta": "Vitrina: detalle de perfume",
+  "path": "/tiendas/archivumparfums/perfumes/01a232c7-43e6-7b3b-a42a-02199ff16936",
+  "status": 200,
+  "consultas": 11,
+  "de_control": 5,
+  "ms_mediana": 29.4,
+  "bytes": 760,
+  "elementos": null
+ },
+ {
+  "ruta": "Vitrina: servicios",
+  "path": "/tiendas/archivumparfums/servicios",
+  "status": 200,
+  "consultas": 7,
+  "de_control": 5,
+  "ms_mediana": 22.1,
+  "bytes": 137,
+  "elementos": 1
+ },
+ {
+  "ruta": "Vitrina: paquetes",
+  "path": "/tiendas/archivumparfums/paquetes",
+  "status": 200,
+  "consultas": 7,
+  "de_control": 5,
+  "ms_mediana": 20.5,
+  "bytes": 184,
+  "elementos": 1
+ },
+ {
+  "ruta": "Vitrina: disponibilidad",
+  "path": "/tiendas/archivumparfums/disponibilidad",
+  "status": 200,
+  "consultas": 13,
+  "de_control": 5,
+  "ms_mediana": 27.6,
+  "bytes": 11,
+  "elementos": 0
+ },
+ {
+  "ruta": "Panel: perfumes",
+  "path": "/panel/perfumes",
+  "status": 200,
+  "consultas": 13,
+  "de_control": 5,
+  "ms_mediana": 35.0,
+  "bytes": 16240,
+  "elementos": 20
+ },
+ {
+  "ruta": "Panel: pedidos",
+  "path": "/panel/pedidos",
+  "status": 200,
+  "consultas": 11,
+  "de_control": 5,
+  "ms_mediana": 36.3,
+  "bytes": 24951,
+  "elementos": 15
+ },
+ {
+  "ruta": "Panel: botellas",
+  "path": "/panel/botellas",
+  "status": 200,
+  "consultas": 10,
+  "de_control": 5,
+  "ms_mediana": 28.2,
+  "bytes": 10870,
+  "elementos": 20
+ },
+ {
+  "ruta": "Panel: personal",
+  "path": "/panel/personal",
+  "status": 200,
+  "consultas": 9,
+  "de_control": 5,
+  "ms_mediana": 26.6,
+  "bytes": 518,
+  "elementos": 3
+ },
+ {
+  "ruta": "Panel: paquetes vendidos",
+  "path": "/panel/paquetes-vendidos",
+  "status": 200,
+  "consultas": 10,
+  "de_control": 5,
+  "ms_mediana": 24.0,
+  "bytes": 612,
+  "elementos": 0
+ },
+ {
+  "ruta": "Panel: tienda",
+  "path": "/panel/tienda",
+  "status": 200,
+  "consultas": 9,
+  "de_control": 5,
+  "ms_mediana": 25.0,
+  "bytes": 512,
+  "elementos": null
+ },
+ {
+  "ruta": "Cliente: mis citas",
+  "path": "/cuenta/citas",
+  "status": 200,
+  "consultas": 11,
+  "de_control": 5,
+  "ms_mediana": 26.1,
+  "bytes": 3657,
+  "elementos": 6
+ },
+ {
+  "ruta": "Cliente: mis pedidos",
+  "path": "/cuenta/pedidos",
+  "status": 200,
+  "consultas": 10,
+  "de_control": 5,
+  "ms_mediana": 328.9,
+  "bytes": 24956,
+  "elementos": 15
+ }
+]

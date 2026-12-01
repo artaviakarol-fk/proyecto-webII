@@ -1,0 +1,153 @@
+diff --git a/archivum-api-hexagonal/src/Sales/Orders/Application/Contracts/OrderSearch.php b/archivum-api-hexagonal/src/Sales/Orders/Application/Contracts/OrderSearch.php
+index cef93909..c7efdf85 100644
+--- a/archivum-api-hexagonal/src/Sales/Orders/Application/Contracts/OrderSearch.php
++++ b/archivum-api-hexagonal/src/Sales/Orders/Application/Contracts/OrderSearch.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Src\Sales\Orders\Application\Contracts;
+ 
++use Src\Sales\Orders\Application\DTOs\OrderPage;
+ use Src\Sales\Orders\Domain\Entities\Order;
+ use Src\Sales\Orders\Domain\ValueObjects\OrderStatus;
+ 
+@@ -11,4 +12,7 @@ interface OrderSearch
+ {
+     /** @return list<Order> */
+     public function all(?string $userId = null, ?OrderStatus $status = null): array;
++
++    /** One page of the orders of the store, newest first, read from the database with its total. */
++    public function page(?OrderStatus $status, int $page, int $perPage): OrderPage;
+ }
+diff --git a/archivum-api-hexagonal/src/Sales/Orders/Application/DTOs/OrderPage.php b/archivum-api-hexagonal/src/Sales/Orders/Application/DTOs/OrderPage.php
+new file mode 100644
+index 00000000..f7a66421
+--- /dev/null
++++ b/archivum-api-hexagonal/src/Sales/Orders/Application/DTOs/OrderPage.php
+@@ -0,0 +1,13 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Src\Sales\Orders\Application\DTOs;
++
++use Src\Sales\Orders\Domain\Entities\Order;
++
++final readonly class OrderPage
++{
++    /** @param list<Order> $items */
++    public function __construct(public array $items, public int $total, public int $page, public int $perPage) {}
++}
+diff --git a/archivum-api-hexagonal/src/Sales/Orders/Application/UseCases/ListBusinessOrders.php b/archivum-api-hexagonal/src/Sales/Orders/Application/UseCases/ListBusinessOrders.php
+index 794ea468..cb71cdc1 100644
+--- a/archivum-api-hexagonal/src/Sales/Orders/Application/UseCases/ListBusinessOrders.php
++++ b/archivum-api-hexagonal/src/Sales/Orders/Application/UseCases/ListBusinessOrders.php
+@@ -5,16 +5,16 @@
+ namespace Src\Sales\Orders\Application\UseCases;
+ 
+ use Src\Sales\Orders\Application\Contracts\OrderSearch;
+-use Src\Sales\Orders\Domain\Entities\Order;
++use Src\Sales\Orders\Application\DTOs\OrderPage;
+ use Src\Sales\Orders\Domain\ValueObjects\OrderStatus;
+ 
+ final readonly class ListBusinessOrders
+ {
+     public function __construct(private OrderSearch $search) {}
+ 
+-    /** @return list<Order> */
+-    public function execute(?string $status): array
++    /** One page of the orders of the store, optionally of one state; only that page is read from the database. */
++    public function execute(?string $status, int $page, int $perPage): OrderPage
+     {
+-        return $this->search->all(status: $status === null ? null : OrderStatus::fromSpanish($status));
++        return $this->search->page($status === null ? null : OrderStatus::fromSpanish($status), $page, $perPage);
+     }
+ }
+diff --git a/archivum-api-hexagonal/src/Sales/Orders/Infrastructure/Http/Controllers/BusinessOrderController.php b/archivum-api-hexagonal/src/Sales/Orders/Infrastructure/Http/Controllers/BusinessOrderController.php
+index 01f81269..93b05e3a 100644
+--- a/archivum-api-hexagonal/src/Sales/Orders/Infrastructure/Http/Controllers/BusinessOrderController.php
++++ b/archivum-api-hexagonal/src/Sales/Orders/Infrastructure/Http/Controllers/BusinessOrderController.php
+@@ -20,11 +20,10 @@
+ {
+     public function index(IndexOrders $request, ListBusinessOrders $listOrders): AnonymousResourceCollection
+     {
+-        $orders = $listOrders->execute($request->filled('estado') ? $request->string('estado')->toString() : null);
+-        $page = $request->integer('pagina', 1);
+-        $perPage = $request->integer('por_pagina', 15);
++        $page = $listOrders->execute($request->filled('estado') ? $request->string('estado')->toString() : null,
++            $request->integer('pagina', 1), $request->integer('por_pagina', 15));
+ 
+-        return OrderResource::collection(new LengthAwarePaginator(array_slice($orders, ($page - 1) * $perPage, $perPage), count($orders), $perPage, $page,
++        return OrderResource::collection(new LengthAwarePaginator($page->items, $page->total, $page->perPage, $page->page,
+             ['path' => $request->url(), 'query' => $request->query(), 'pageName' => 'pagina']));
+     }
+ 
+diff --git a/archivum-api-hexagonal/src/Sales/Orders/Infrastructure/Persistence/Repositories/EloquentOrderRepository.php b/archivum-api-hexagonal/src/Sales/Orders/Infrastructure/Persistence/Repositories/EloquentOrderRepository.php
+index e8b5df9a..3689774d 100644
+--- a/archivum-api-hexagonal/src/Sales/Orders/Infrastructure/Persistence/Repositories/EloquentOrderRepository.php
++++ b/archivum-api-hexagonal/src/Sales/Orders/Infrastructure/Persistence/Repositories/EloquentOrderRepository.php
+@@ -10,6 +10,7 @@
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Str;
+ use Src\Sales\Orders\Application\Contracts\OrderSearch;
++use Src\Sales\Orders\Application\DTOs\OrderPage;
+ use Src\Sales\Orders\Domain\Contracts\OrderRepository;
+ use Src\Sales\Orders\Domain\Entities\Order;
+ use Src\Sales\Orders\Domain\Entities\OrderLine;
+@@ -67,6 +68,20 @@ public function all(?string $userId = null, ?OrderStatus $status = null): array
+         return array_values($query->get()->map(fn (OrderModel $model): Order => $this->toDomain($model))->all());
+     }
+ 
++    public function page(?OrderStatus $status, int $page, int $perPage): OrderPage
++    {
++        $query = $this->query();
++
++        if ($status !== null) {
++            $query->where('orders.status', $status->value);
++        }
++
++        $total = $query->count();
++        $models = $query->orderByDesc('orders.created_at')->orderByDesc('orders.id')->offset(($page - 1) * $perPage)->limit($perPage)->get();
++
++        return new OrderPage(array_values($models->map(fn (OrderModel $model): Order => $this->toDomain($model))->all()), $total, $page, $perPage);
++    }
++
+     /** Store the aggregate inside a savepoint, translating integrity failures after rollback. */
+     public function save(Order $order): void
+     {
+diff --git a/archivum-api-hexagonal/tests/Feature/Sales/Orders/OrderEndpointsTest.php b/archivum-api-hexagonal/tests/Feature/Sales/Orders/OrderEndpointsTest.php
+index 5a2d35cb..943a9d2c 100644
+--- a/archivum-api-hexagonal/tests/Feature/Sales/Orders/OrderEndpointsTest.php
++++ b/archivum-api-hexagonal/tests/Feature/Sales/Orders/OrderEndpointsTest.php
+@@ -4,6 +4,7 @@
+ 
+ use Illuminate\Database\QueryException;
+ use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Event;
+ use Illuminate\Support\Facades\Queue;
+ use Illuminate\Support\Str;
+ use Laravel\Sanctum\Sanctum;
+@@ -191,6 +192,24 @@
+     getJson('/api/v1/panel/pedidos/'.$foreign['order']->id)->assertNotFound();
+ });
+ 
++it('reads from the database only the page of owner orders it answers', function () {
++    $owner = actingAsOwner();
++    $orders = collect(range(1, 12))->map(fn (): OrderModel => StoredOrders::create($owner, withBottle: false)['order']);
++    $newestFirst = $orders->sortByDesc(fn (OrderModel $order): string => $order->created_at->format('Y-m-d H:i:s.u').$order->id)->pluck('id')->values();
++    $loaded = 0;
++    Event::listen('eloquent.retrieved: '.OrderModel::class, function () use (&$loaded): void {
++        $loaded++;
++    });
++
++    getJson('/api/v1/panel/pedidos?por_pagina=5&pagina=2')->assertOk()
++        ->assertJsonCount(5, 'data')
++        ->assertJsonPath('meta.total', 12)
++        ->assertJsonPath('meta.last_page', 3)
++        ->assertJsonPath('data.*.id', $newestFirst->slice(5, 5)->values()->all());
++
++    expect($loaded)->toBe(5);
++});
++
+ it('returns 403 to staff and customers on every owner order action', function (string $role) {
+     $business = actingAsRole($role);
+     $order = StoredOrders::create($business, 'confirmed')['order'];
