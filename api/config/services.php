@@ -30,6 +30,36 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // PayPal: only the sandbox (api-m.sandbox.paypal.com) is accepted while the course lasts.
+    'paypal' => [
+        'client_id' => env('PAYPAL_CLIENT_ID'),
+        'client_secret' => env('PAYPAL_CLIENT_SECRET'),
+        'webhook_id' => env('PAYPAL_WEBHOOK_ID'),
+        'base_url' => env('PAYPAL_BASE_URL', 'https://api-m.sandbox.paypal.com'),
+        // PayPal does not charge colones: the total of the sale is converted to dollars with this rate.
+        'colones_per_dollar' => (float) env('PAYPAL_COLONES_PER_DOLLAR', 500),
+        // Pages of the front end where PayPal sends the buyer after approving or cancelling.
+        'return_url' => env('PAYPAL_RETURN_URL'),
+        'cancel_url' => env('PAYPAL_CANCEL_URL'),
+    ],
+
+    // ONVO Pay: only test keys (onvo_test_...) are accepted while the course lasts.
+    'onvo' => [
+        'secret' => env('ONVO_SECRET_KEY'),
+        'publishable' => env('ONVO_PUBLISHABLE_KEY'),
+        'webhook_secret' => env('ONVO_WEBHOOK_SECRET'),
+        'base_url' => env('ONVO_BASE_URL', 'https://api.onvopay.com/v1'),
+    ],
+
+    // Google Gemini: reads the text of the cashier for the draft of a sale (US-308). Free tier key from Google AI Studio.
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY'),
+        'model' => env('GEMINI_MODEL', 'gemini-3.8-flash'),
+        // Models to try, in order, when the first one is overloaded (503) or fails; comma separated.
+        'fallback_models' => env('GEMINI_FALLBACK_MODELS', ''),
+        'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

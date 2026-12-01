@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/artaviakarol-fk/proyecto-webII/actions/workflows/ci.yml/badge.svg)](https://github.com/artaviakarol-fk/proyecto-webII/actions/workflows/ci.yml)
 
-Proyecto del curso **ISW-621 Web II**. API REST en **Laravel (PHP)** para la gestión de un minisúper: inventario, ventas, fiado con límite, proveedores y más. El frontend se hará después con Vue.js.
+Proyecto del curso **ISW-621 Web II**. API REST en **Laravel (PHP)** para la gestión de un minisúper: inventario, ventas, fiado con límite, proveedores y más, con un cliente web en **Vue 3 y TypeScript** que la consume.
 
 **Equipo:** Las Chicas Superpoderosas — Karol Artavia (`artaviakarol-fk`) y Jania (`jania02`).
 
@@ -11,6 +11,7 @@ Proyecto del curso **ISW-621 Web II**. API REST en **Laravel (PHP)** para la ges
 | Ruta | Contenido |
 |---|---|
 | [`api/`](api/) | API REST en Laravel. El código del producto vive en `api/src/`. |
+| [`client/`](client/) | Cliente web en Vue 3 con TypeScript. Los tipos de la API se generan desde `api/openapi/v1.json`. |
 | [`docs/architecture.md`](docs/architecture.md) | Estructura, capas, regla de dependencias, errores y rutas. |
 | [`docs/adr/`](docs/adr/) | Decisiones de arquitectura (ADR), una por archivo. |
 | [`docs/data-model.md`](docs/data-model.md) | Diagrama y detalle de cada tabla, formas normales y excepciones. |
@@ -18,6 +19,7 @@ Proyecto del curso **ISW-621 Web II**. API REST en **Laravel (PHP)** para la ges
 | [`docs/patterns.md`](docs/patterns.md) | Patrones de diseño adoptados, previstos y descartados. |
 | [`docs/ubiquitous-language.md`](docs/ubiquitous-language.md) | Glosario del negocio: el mismo término en el código, la base y la API. |
 | [`docs/despliegue.md`](docs/despliegue.md) | Despliegue en el VPS con Docker y Caddy. |
+| [`docs/rendimiento.md`](docs/rendimiento.md) | Cómo medir cuánto tarda la API (`scripts/medir-rendimiento.sh`), qué se encontró y qué se cambió. |
 
 ## Arquitectura
 
@@ -46,9 +48,27 @@ El enunciado está pensado para un sistema de reservas de servicios, pero nuestr
 | Pruebas con Pest y CI en verde | Pint, Larastan (nivel 8) y Pest corren en cada pull request | `.github/workflows/ci.yml` |
 | Sistema desplegado | Un VPS con Docker y Caddy, con HTTPS automático | [Despliegue](#despliegue) |
 
+## Avance 2: qué entregamos y cómo se relaciona con la rúbrica
+
+| La rúbrica pide | Lo que hicimos en el Minisúper Teresita | Dónde verlo |
+|---|---|---|
+| **Seguridad y permisos:** autenticación con Sanctum | Cada sesión es un token de Sanctum con las habilidades de su rol. Cerrar sesión revoca el token | `POST /tokens`, `DELETE /tokens/actual` |
+| Permisos por rol | Cuatro roles: administrador (`administrar`, `caja`, `inventario`), cajero (`caja`), bodeguero (`inventario`) y cliente (`comprar`). Cada ruta exige su habilidad y responde `403` si no la tiene. El registro público siempre crea el rol cliente | `PermisosRolTest` (matriz de rutas por rol) |
+| Permisos por propiedad del recurso | Un cliente solo ve y cancela **sus** reservas y solo consulta el pago de **sus** compras; las ajenas responden `404` | `ReservationsTest`, `PurchasesTest` |
+| Aislamiento entre negocios que resiste intentos de burlarlo | El negocio sale del token, nunca de la petición, y PostgreSQL filtra cada tabla con Row Level Security. Pedir un recurso de otro negocio responde `404` | [Sesión y aislamiento](#sesión-y-aislamiento-por-negocio) |
+| **Cobro confirmado por webhook:** verifica el origen | ONVO: el secreto del encabezado `X-Webhook-Secret` se compara en tiempo constante (`hash_equals`). PayPal: la firma se verifica con `verify-webhook-signature`. Una notificación sin prueba responde `401` | `POST /webhooks/pagos/{negocio}` y `/webhooks/pagos/{negocio}/{pasarela}` |
+| Es idempotente | Cada evento se guarda en `webhook_eventos`; si el proveedor lo reenvía, se procesa una sola vez | `PaymentWebhookTest` |
+| El estado coincide con el del proveedor | El estado del pago nunca se toma de la notificación ni del navegador: la API se lo pregunta a la pasarela. La compra del cliente une **reserva → venta → pago → webhook** | `PaymentWebhookTest`, `POST /compras` |
+| **Cliente que consume la API:** reserva y paga | El cliente se registra, ve el catálogo con fotos, reserva por 15 minutos con control de concurrencia ("Comprar") y paga eligiendo ONVO o PayPal. El personal tiene caja, ventas, fiado, bodega y cierre diario | [`client/`](client/) |
+| Estados de carga, error y vacío | Las pantallas que cargan datos usan el componente `StateBox` (cargando, error con "Reintentar" y vacío); el inicio de sesión y el registro muestran su propio estado de carga y error | `client/src/__tests__` |
+| Tipos generados desde la documentación | `openapi-typescript` genera `client/src/services/schema.d.ts` desde `api/openapi/v1.json` | [Cliente web](#cliente-web) |
+| **Funcionalidad de IA:** datos estructurados | El cajero escribe la venta en texto libre y Gemini devuelve JSON con un esquema fijo (`responseSchema`) | `POST /ventas/borrador-ia`, botón "Dictar venta" en la caja |
+| Validados antes de usarse | La respuesta se vuelve a validar y se contrasta con el catálogo, el stock y el límite de fiado. Es solo un borrador: la venta no se registra hasta que el cajero presiona **Cobrar** | `SaleDraftFromTextTest` |
+| El sistema sigue funcionando si el proveedor falla | Si Gemini no responde se prueban los modelos de respaldo (`GEMINI_FALLBACK_MODELS`) y, si todos fallan, la API responde un `503` controlado y la venta se registra a mano | `SaleDraftFromTextTest` |
+
 ## Puesta en marcha
 
-Por ahora la API se ejecuta **en local con Docker** (API + PostgreSQL). El frontend se publicará más adelante en GitHub Pages.
+La API se ejecuta **en local con Docker** (API + PostgreSQL) y el cliente web con Node.js (ver [Cliente web](#cliente-web)).
 
 Requisitos: Docker Desktop.
 
@@ -67,6 +87,28 @@ La primera vez tarda unos minutos: crea los roles de PostgreSQL, instala depende
 - PostgreSQL de Docker: `localhost:5433` (usa el 5433 para no chocar con un PostgreSQL instalado en la compu)
 
 Para detenerlo: `docker compose down`.
+
+### Cliente web
+
+Requisitos: Node.js 22.18 o superior y la API corriendo.
+
+```bash
+cd client
+cp .env.example .env      # VITE_NEGOCIO_ID=019a0000-0000-7000-8000-000000000001 (Minisúper Teresita del db:seed)
+npm install
+npm run dev               # http://localhost:5173
+```
+
+En desarrollo, Vite reenvía `/api` a `http://localhost:8000`, así que la API no necesita CORS. Vite lee `client/.env` solo al arrancar.
+
+Si cambia la API, se regeneran la documentación y los tipos del cliente:
+
+```bash
+docker compose exec api composer openapi                                     # api/openapi/v1.json
+cd client && npx openapi-typescript ../api/openapi/v1.json -o src/services/schema.d.ts
+```
+
+Pruebas del cliente: `npm run type-check`, `npm run lint` y `npm run test:unit -- --run`.
 
 ### Despliegue
 
@@ -139,6 +181,12 @@ Cuentas de demostración (`php artisan db:seed`, contraseña `password`, datos f
 | Minisúper Teresita | `bodega@teresita.test` | bodeguero |
 | Minisúper La Esquina | `admin@laesquina.test` | administrador |
 | Minisúper La Esquina | `caja@laesquina.test` | cajero |
+| Plataforma | `jania@tuminisuper.test` | superadmin |
+| Plataforma | `karol@tuminisuper.test` | superadmin |
+
+> **Datos personales:** todos los datos de prueba son ficticios y no corresponden a personas reales. Esto importa porque el borrador de venta con IA envía a Google Gemini los nombres de los productos y de los clientes de fiado del negocio; por eso nunca deben cargarse nombres reales.
+
+La pantalla de inicio de sesión no muestra estas cuentas; para probar como cliente, cree una en "Crear cuenta de cliente".
 
 ## Flujo de trabajo
 
@@ -160,6 +208,121 @@ Cuentas de demostración (`php artisan db:seed`, contraseña `password`, datos f
 ## Variables de entorno
 
 El archivo `.env` **no se sube al repositorio**. Se copia desde `api/.env.example` y cada integrante o servidor define sus propios valores.
+
+## Cobro con ONVO Pay y PayPal (Investigación 1)
+
+Cada pago puede elegir su pasarela (`onvo` o `paypal`); si no la elige, se usa la que diga `PAYMENT_GATEWAY`. Las pasarelas disponibles se consultan en `GET /pagos/pasarelas`. El monto sale del total de la venta en el servidor; el cliente nunca lo envía. Comparación de proveedores y decisiones: [docs/investigacion-1.md](docs/investigacion-1.md). Diseño: [ADR 0010](docs/adr/0010-payments-through-a-gateway-port.md).
+
+### Variables de entorno
+
+Copie `api/.env.example` a `api/.env` y llene solo las de la pasarela que va a usar. **Solo se aceptan credenciales de prueba**: ONVO rechaza llaves que no empiecen con `onvo_test_` y PayPal solo acepta `api-m.sandbox.paypal.com`. El `.env` real nunca se sube.
+
+| Variable | Para qué |
+|---|---|
+| `PAYMENT_GATEWAY` | Pasarela por defecto cuando el pago no elige una: `onvo` (por defecto) o `paypal` |
+| `ONVO_SECRET_KEY` | Llave secreta de prueba (`onvo_test_...`), en el panel de ONVO, modo prueba |
+| `ONVO_PUBLISHABLE_KEY` | Llave pública de prueba; la usa el cliente para crear el método de pago |
+| `ONVO_SINPE_NUMBER` | Número que se muestra para transferir por SINPE Móvil (opcional) |
+| `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | Credenciales de la app REST del sandbox: developer.paypal.com → *Apps & Credentials* |
+| `PAYPAL_COLONES_PER_DOLLAR` | Tipo de cambio para convertir el total a USD (PayPal no cobra colones). Ej.: `456.32` |
+| `PAYPAL_RETURN_URL`, `PAYPAL_CANCEL_URL` | A dónde vuelve el comprador después de aprobar o cancelar en PayPal (opcionales) |
+
+### Cambiar de pasarela
+
+El cliente o el cajero elige la pasarela en cada pago (campo `pasarela`), sin tocar el `.env`. Para cambiar la pasarela **por defecto** se cambia una sola línea, sin tocar código:
+
+```bash
+PAYMENT_GATEWAY=paypal   # o onvo
+```
+
+Luego `php artisan config:clear` (o `docker compose restart api`). Los controladores no nombran a ningún proveedor: `PaymentGateways` es el único lugar que lo hace, y cada pago se consulta y se reembolsa con la pasarela que lo cobró.
+
+### Flujo completo
+
+Con la API corriendo y `db:seed` hecho (ver *Puesta en marcha*):
+
+```bash
+API=http://localhost:8000/api/v1
+H='-H Content-Type:application/json -H Accept:application/json'
+
+# 1. Token de caja y una venta abierta (use el id de un producto de GET $API/productos)
+TOKEN=$(curl -s $H -X POST $API/tokens -d '{"correo":"caja@teresita.test","contrasena":"password","dispositivo":"demo"}' | jq -r .data.token)
+VENTA=$(curl -s $H -H "Authorization: Bearer $TOKEN" -X POST $API/ventas \
+  -d '{"lineas":[{"producto_id":"<id>","cantidad":1}]}' | jq -r .data.id)
+```
+
+**Con ONVO.** El método de pago lo crea el cliente directamente en ONVO (`POST https://api.onvopay.com/v1/payment-methods`); la API solo recibe su id:
+
+```bash
+# Tarjeta aprobada: queda "pagado" en la misma llamada
+curl $H -H "Authorization: Bearer $TOKEN" -X POST $API/ventas/$VENTA/pago \
+  -d '{"metodo_pago":"tarjeta","metodo_proveedor_id":"<id del método creado en ONVO>"}'
+
+# SINPE Móvil: queda "pendiente" con instrucciones; se consulta hasta que ONVO lo confirme
+curl $H -H "Authorization: Bearer $TOKEN" -X POST $API/ventas/$VENTA/pago \
+  -d '{"metodo_pago":"sinpe_movil","metodo_proveedor_id":"<id del método SINPE>"}'
+curl $H -H "Authorization: Bearer $TOKEN" $API/ventas/$VENTA/pago
+
+# Reembolso (solo administración: use el token de admin@teresita.test)
+curl $H -H "Authorization: Bearer $ADMIN_TOKEN" -X POST $API/ventas/$VENTA/pago/reembolso
+```
+
+**Con PayPal** (`PAYMENT_GATEWAY=paypal`):
+
+```bash
+# 1. Crea la orden en USD; responde "pendiente" con url_aprobacion
+curl $H -H "Authorization: Bearer $TOKEN" -X POST $API/ventas/$VENTA/pago -d '{"metodo_pago":"tarjeta"}'
+# 2. Abra url_aprobacion e inicie sesión con la cuenta COMPRADORA del sandbox
+# 3. Al consultar, la API captura la orden y queda "pagado"
+curl $H -H "Authorization: Bearer $TOKEN" $API/ventas/$VENTA/pago
+```
+
+Con cualquiera de los dos proveedores, cuando el pago queda `pagado` la venta pasa a `cobrada` en la misma transacción (con método `tarjeta` o `sinpe_movil`). Un reembolso anula la venta y devuelve su inventario.
+
+`sinpe_movil` con PayPal responde `422`: PayPal declara que solo admite tarjeta. El reembolso con PayPal responde `409` y se hace desde su panel (motivo en el informe).
+
+### Datos de prueba
+
+| Caso | Dato |
+|---|---|
+| ONVO, tarjeta aprobada | `4242424242424242`, cualquier vencimiento futuro, CVV `123`, cualquier titular |
+| ONVO, tarjeta rechazada | `4000000000000002` |
+| ONVO, error del procesador | `4000000000000119` |
+| ONVO, SINPE aprobado (a los 15 s) | número `+50688888888` |
+| ONVO, SINPE que nunca llega | número `+50688889521` |
+| PayPal | cuenta compradora *personal* del sandbox: developer.paypal.com → *Testing Tools → Sandbox Accounts* |
+
+Fuente: [Pruebas, ONVO](https://docs.onvopay.com/en/payments/testing) (consultado el 26/10/2026).
+
+### Diagrama del flujo de cobro
+
+```mermaid
+flowchart TD
+    A[POST /ventas/:id/pago] --> B{¿Venta abierta y sin pago vivo?}
+    B -- no --> X[409 / 404]
+    B -- sí --> C{¿El medio está en supportedMethods de la pasarela?}
+    C -- no --> Y[422]
+    C -- sí --> D[Guardar pago pendiente con el total del servidor]
+    D --> E[[PaymentGateway::charge]]
+    E --> F{Respuesta}
+    F -- aprobado --> G[pagado]
+    F -- pendiente --> H[pendiente]
+    F -- rechazado --> R[409 y no se guarda]
+    F -- sin respuesta --> U[503 + Retry-After y no se guarda]
+    H --> I[GET /ventas/:id/pago]
+    I --> J[[PaymentGateway::status]] --> G
+
+    subgraph ONVO [Solo ONVO]
+      E1[POST /payment-intents en céntimos<br/>+ /confirm con el método del cliente]
+    end
+    subgraph PAYPAL [Solo PayPal]
+      E2[OAuth + POST /v2/checkout/orders en USD<br/>el comprador aprueba · captura al consultar]
+    end
+    E -.ONVO.-> E1
+    E -.PayPal.-> E2
+```
+
+Lo común (validación, monto del servidor, transacción, idempotencia, estados) vive en `StartPayment`, `GetPayment` y `RefundPayment`. Lo que cambia por proveedor (formato del monto, moneda, llamadas HTTP, traducción de estados) vive solo en `OnvoGateway` y `PaypalGateway`.
 
 ## Uso de inteligencia artificial
 
@@ -185,5 +348,13 @@ Este proyecto se desarrolla con asistencia de IA (Claude, de Anthropic). Su uso 
 | Despliegue en el VPS | Archivos de Docker Compose, Caddy y la guía generados con asistencia de IA; la integrante hizo el ingreso al servidor | Revisado en el PR por la otra integrante; la API responde en la URL pública |
 | Alineación con SodaYa-Hexagonal | Comparación con el proyecto guía, cambios de código, pruebas y documentos (`docs/adr`, modelo de datos, base de datos, patrones, lenguaje ubicuo) generados con asistencia de IA | Revisado en el PR por la otra integrante; pruebas, Pint y PHPStan nivel 8 en verde en CI |
 | Cierre de sesión y usuario actual | Código y pruebas generados con asistencia de IA, siguiendo el módulo `Identity/Users` del proyecto guía | Revisado en el PR por la otra integrante; pruebas en verde en CI |
+| Cobro con ONVO Pay, tarjeta y SINPE Móvil (#17) | Código, pruebas y documentos (`docs/adr/0010`) generados con asistencia de IA, siguiendo el módulo `Billing/Payments` del proyecto guía | Revisado en el PR por la otra integrante; pruebas, Pint y PHPStan nivel 8 en verde; probado en el sandbox de ONVO con llaves de prueba |
+| Cobro con PayPal intercambiable por configuración (#18) | Código y pruebas generados con asistencia de IA, siguiendo el puerto `PaymentGateway` del #17 | Revisado en el PR por la otra integrante; pruebas, Pint y PHPStan nivel 8 en verde; PayPal se probó con respuestas simuladas y en el sandbox real (orden, aprobación y captura) |
+| Reembolso en ONVO y medios soportados por pasarela | Código, pruebas, migración, informe `docs/investigacion-1.md` y esta sección del README generados con asistencia de IA (Claude); la integrante pidió los cambios y revisó cada archivo | Revisado en el PR por la otra integrante; 729 pruebas, Pint y PHPStan nivel 8 en verde; reembolso real probado en el sandbox de ONVO; la venta pasa a cobrada con su pago; precios y requisitos verificados contra las fuentes citadas |
+| Clientes con fiado y límite de crédito (#21) | Código, migraciones, pruebas y documentos generados con asistencia de IA (Claude), siguiendo el libro de movimientos `Loyalty/Points` del proyecto guía; los permisos y el límite se tomaron de la ficha del proyecto y de la entrevista con el dueño | Revisado en el PR por la otra integrante; pruebas, Pint y PHPStan nivel 8 en verde; las pruebas de `FiadoBalanceTest` comprueban contra la base de datos que el saldo solo cambia con movimientos |
+| Venta a fiado validando el límite (#22) | Código, migración, pruebas y documentos generados con asistencia de IA (Claude), siguiendo el puerto `PayableSales` de los cobros; la regla de anulación (devolver el monto al cliente) la definió la integrante | Revisado en el PR por la otra integrante; pruebas, Pint y PHPStan nivel 8 en verde; probado contra un servidor real con 6 ventas a fiado simultáneas al mismo cliente: 5 entraron y la sexta recibió 409 sin pasar el límite |
+| Ampliación excepcional del límite por el cajero (#23) | Código, migración, pruebas y documentos generados con asistencia de IA (Claude); la integrante pidió que las ampliaciones se puedan sumar, y la duración hasta la medianoche la propuso la IA | Revisado en el PR por la otra integrante; pruebas, Pint y PHPStan nivel 8 en verde; el vencimiento a la medianoche y la reversión se prueban con el reloj fijado |
+| Abonos y recibo (#24) | Código, migración, vista del recibo, pruebas y documentos generados con asistencia de IA (Claude); la integrante decidió recibir por ahora solo efectivo (la pasarela va después del webhook) y el recibo como vista imprimible | Revisado en el PR por la otra integrante; pruebas, Pint y PHPStan nivel 8 en verde; pruebas de abono parcial, total y mayor al saldo |
+| Borrador de venta con IA desde texto libre (#27) | Código, prompt, esquema, pruebas y documentos generados con asistencia de IA (Claude); la integrante eligió Google Gemini como proveedor por su capa gratuita | Revisado en el PR por la otra integrante; pruebas, Pint y PHPStan nivel 8 en verde; el proveedor se simula con `Http::fake` (respuesta válida, inválida, caída y sin respuesta) y ninguna prueba llama a la API real |
 
 Esta tabla se actualiza conforme avanza el proyecto. Cada integrante debe poder explicar y modificar cualquier parte del código.

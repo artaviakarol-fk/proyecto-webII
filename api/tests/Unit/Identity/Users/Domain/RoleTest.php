@@ -21,4 +21,31 @@ final class RoleTest extends TestCase
         $this->assertSame(['caja'], Role::Cajero->abilities());
         $this->assertSame(['inventario'], Role::Bodeguero->abilities());
     }
+
+    /** The cliente only buys: its token carries no ability of the staff, and it is not part of the staff. */
+    public function test_cliente_only_buys_and_is_not_staff(): void
+    {
+        $this->assertSame(['comprar'], Role::Cliente->abilities());
+        $this->assertNotContains(Role::Cliente, Role::staff());
+        $this->assertSame([Role::Administrador, Role::Cajero, Role::Bodeguero, Role::Supervisor, Role::Personalizado], Role::staff());
+    }
+
+    /** The supervisor attends the till and receives the merchandise, but does not administrate. */
+    public function test_supervisor_has_till_and_warehouse(): void
+    {
+        $this->assertSame(['caja', 'inventario'], Role::Supervisor->abilities());
+    }
+
+    /** Every negocio starts with the same four roles, which nobody can change. */
+    public function test_default_roles_of_every_negocio(): void
+    {
+        $this->assertSame([Role::Administrador, Role::Cajero, Role::Bodeguero, Role::Supervisor], Role::defaults());
+    }
+
+    /** The superadmin only reaches the platform. */
+    public function test_superadmin_only_reaches_the_platform(): void
+    {
+        $this->assertSame(['plataforma'], Role::SuperAdmin->abilities());
+        $this->assertNotContains(Role::SuperAdmin, Role::staff());
+    }
 }

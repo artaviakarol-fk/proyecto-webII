@@ -21,14 +21,15 @@ use Src\Shared\Domain\ValueObjects\NegocioId;
 
 final readonly class DatabaseSaleRepository implements SaleRepository
 {
-    public const string PAYMENT_METHOD = 'efectivo';
-
     public const string SALE_MOVEMENT = 'venta';
 
     public const string CANCELLATION_MOVEMENT = 'anulacion';
 
     /** Expired units that are still on the shelf do not count as sellable. */
     public const string EXPIRED_ON_THE_SHELF = 'activa';
+
+    /** Units held by a reserva that is still active are not for sale either. */
+    public const string ACTIVE_RESERVATION = 'activa';
 
     /** Receive the account that performs the operation, to record it in the inventory movements. */
     public function __construct(private CurrentUser $user) {}
@@ -63,7 +64,7 @@ final readonly class DatabaseSaleRepository implements SaleRepository
             ))
             ->all();
 
-        return Sale::reconstitute($id, $negocioId, (string) $row->cajero_id, SaleStatus::from((string) $row->estado), array_values($lines), $row->cedula_comprador === null ? null : new BuyerIdNumber((string) $row->cedula_comprador));
+        return Sale::reconstitute($id, $negocioId, (string) $row->cajero_id, SaleStatus::from((string) $row->estado), array_values($lines), $row->cedula_comprador === null ? null : new BuyerIdNumber((string) $row->cedula_comprador), (string) $row->metodo_pago, $row->referencia_pago === null ? null : (string) $row->referencia_pago);
     }
 
     /**
@@ -93,7 +94,8 @@ final readonly class DatabaseSaleRepository implements SaleRepository
 
             $columns = [
                 'cajero_id' => $sale->cashierId,
-                'metodo_pago' => self::PAYMENT_METHOD,
+                'metodo_pago' => $sale->paymentMethod,
+                'referencia_pago' => $sale->paymentReference,
                 'cedula_comprador' => $sale->buyer?->value,
                 'estado' => $sale->status->value,
                 'total' => $sale->total()->toDecimal(),
@@ -175,7 +177,8 @@ final readonly class DatabaseSaleRepository implements SaleRepository
             }
 
             if ($delta > 0) {
-                $sellable = (int) $product->stock - $this->expiredUnits($negocioId, $productId);
+                // Units that clientes hold in a reserva are not for sale at the till either.
+                $sellable = (int) $product->stock - $this->expiredUnits($negocioId, $productId) - $this->reservedUnits($negocioId, $productId, $now);
 
                 if ($sellable < $delta) {
                     throw InsufficientStockException::create((string) $product->nombre, max(0, $sellable));
@@ -208,6 +211,17 @@ final readonly class DatabaseSaleRepository implements SaleRepository
             ->where('negocio_id', $negocioId)
             ->where('producto_id', $productId)
             ->where('estado', self::EXPIRED_ON_THE_SHELF)
+            ->sum('cantidad');
+    }
+
+    /** Add up the units of the product that active reservas, not yet expired, hold at this moment. */
+    private function reservedUnits(string $negocioId, string $productId, mixed $now): int
+    {
+        return (int) DB::table('reservas')
+            ->where('negocio_id', $negocioId)
+            ->where('producto_id', $productId)
+            ->where('estado', self::ACTIVE_RESERVATION)
+            ->where('expira_en', '>', $now)
             ->sum('cantidad');
     }
 

@@ -31,8 +31,10 @@ final class CurrentUserTest extends TestCase
                 'nombre' => 'Ana Rojas',
                 'correo' => 'ana@minisuper.test',
                 'rol' => $role->value,
+                'rol_nombre' => $role->label(),
                 'abilities' => $abilities,
                 'negocio_id' => $user->negocio_id,
+                'debe_cambiar_contrasena' => false,
             ]]);
     }
 
@@ -47,6 +49,7 @@ final class CurrentUserTest extends TestCase
             'administrador' => [Role::Administrador, ['administrar', 'caja', 'inventario']],
             'cajero' => [Role::Cajero, ['caja']],
             'bodeguero' => [Role::Bodeguero, ['inventario']],
+            'cliente' => [Role::Cliente, ['comprar']],
         ];
     }
 

@@ -198,6 +198,16 @@ return [
         'lineas.*.producto.precio_venta' => 'precio de venta del producto nuevo',
         'lineas.*.cantidad' => 'cantidad',
         'lineas.*.costo_unitario' => 'costo unitario',
+        'telefono' => 'teléfono',
+        'cliente_id' => 'cliente',
+        'monto' => 'monto',
+        'texto' => 'texto',
+        'metodo_pago' => 'método de pago',
+        'motivo' => 'motivo',
+        'vigentes' => 'vigentes',
+        'limite_fiado' => 'límite de fiado',
+        'activo' => 'activo',
+        'buscar' => 'búsqueda',
     ],
 
 ];
