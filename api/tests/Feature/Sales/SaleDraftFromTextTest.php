@@ -186,6 +186,48 @@ final class SaleDraftFromTextTest extends TestCase
         Http::assertSent(fn (Request $request): bool => $request->url() === $backup);
     }
 
+    /** An answer the first model cuts in half is not the end: the next model of the list answers and the draft is built from it. */
+    public function test_a_fallback_model_answers_when_the_first_answer_is_unusable(): void
+    {
+        config(['services.gemini.fallback_models' => 'gemini-3.5-flash-lite']);
+        $backup = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
+        Http::fake([
+            self::PROVIDER => Http::response(['candidates' => [[
+                'content' => ['role' => 'model', 'parts' => [['text' => '{"cliente": null, "metodo_pago": ']]],
+                'finishReason' => 'MAX_TOKENS',
+            ]]]),
+            $backup => Http::response(['candidates' => [[
+                'content' => ['role' => 'model', 'parts' => [['text' => json_encode(['cliente' => null, 'metodo_pago' => null, 'lineas' => [['producto' => 'leches', 'cantidad' => 2]]], JSON_UNESCAPED_UNICODE)]]],
+                'finishReason' => 'STOP',
+            ]]]),
+        ]);
+
+        $this->postJson(self::ENDPOINT, ['texto' => '2 leches'])
+            ->assertOk()
+            ->assertJsonPath('data.lineas.0.producto_id', $this->leche->id)
+            ->assertJsonPath('data.lineas.0.cantidad', 2);
+
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => $request->url() === $backup);
+    }
+
+    /** If every model answers something unusable, the cashier gets the invalid-answer error after one call per model. */
+    public function test_every_model_answering_something_unusable_is_a_controlled_error(): void
+    {
+        config(['services.gemini.fallback_models' => 'gemini-3.7-flash,gemini-3.5-flash-lite']);
+        Http::fake([
+            self::PROVIDER => Http::response(['candidates' => [['content' => ['parts' => [['text' => '{"cliente": null, "metodo_pago": ']]]]]]),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.7-flash:generateContent' => Http::response(['promptFeedback' => ['blockReason' => 'SAFETY']]),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent' => Http::response(['candidates' => [['content' => ['parts' => [['text' => json_encode(['cliente' => null, 'metodo_pago' => 'tarjeta', 'lineas' => [['producto' => 'leche', 'cantidad' => 1]]])]]]]]]),
+        ]);
+
+        $this->postJson(self::ENDPOINT, ['texto' => '2 leches'])
+            ->assertStatus(503)
+            ->assertJsonPath('detail', 'El asistente de IA respondió algo que no se pudo usar. Intente de nuevo o registre la venta a mano.');
+
+        Http::assertSentCount(3);
+    }
+
     /** A timeout or a dropped connection is the same controlled error. */
     public function test_timeout_is_a_controlled_error(): void
     {
