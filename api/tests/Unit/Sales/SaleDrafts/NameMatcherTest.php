@@ -71,6 +71,19 @@ final class NameMatcherTest extends TestCase
         $this->assertFalse(NameMatcher::best('2 panes', self::CATALOG)[2] ?? true);
     }
 
+    /** Second audit (#153): the text, and not the name the model chose, decides whether two names are told apart. */
+    public function test_knows_whether_the_text_fits_another_name_just_as_well(): void
+    {
+        $breads = ['Pan cuadrado', 'Pan de molde integral', 'Leche entera 1 L'];
+
+        $this->assertTrue(NameMatcher::textAlsoFits('1 pan', 'Pan cuadrado', $breads));
+        $this->assertFalse(NameMatcher::textAlsoFits('1 pan cuadrado', 'Pan cuadrado', $breads));
+        $this->assertFalse(NameMatcher::textAlsoFits('2 leches y 1 pan cuadrado', 'Leche entera 1 L', $breads));
+        $this->assertTrue(NameMatcher::textAlsoFits('1 leche a doña María en fiado', 'Doña María Rodríguez', ['Doña María Rodríguez', 'María Pérez']));
+        $this->assertFalse(NameMatcher::textAlsoFits('1 leche a doña María Rodríguez', 'Doña María Rodríguez', ['Doña María Rodríguez', 'María Pérez']));
+        $this->assertFalse(NameMatcher::textAlsoFits('1 baguette', 'Pan cuadrado', $breads));
+    }
+
     /** A name of the catalog that shares a word with the text is mentioned in it; used to send those names first. */
     public function test_knows_whether_a_name_is_mentioned_in_a_text(): void
     {
