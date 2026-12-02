@@ -65,6 +65,8 @@ final readonly class GeminiSaleInterpreter implements SaleInterpreter
         $payload = $this->payload($text, $productNames, $customerNames);
         $deadline = now()->addSeconds(self::TOTAL_BUDGET_SECONDS);
 
+        $invalidAnswer = null;
+
         foreach ([$this->model, ...$this->fallbackModels] as $model) {
             $left = $this->secondsLeft($deadline);
 
@@ -106,10 +108,15 @@ final readonly class GeminiSaleInterpreter implements SaleInterpreter
                 'tokens_total' => (int) $response->json('usageMetadata.totalTokenCount', 0),
             ]);
 
-            return $this->validated($response);
+            try {
+                return $this->validated($response);
+            } catch (SaleInterpreterUnavailableException $error) {
+                // An unusable answer is not the end: remember it and let the next model try.
+                $invalidAnswer = $error;
+            }
         }
 
-        throw SaleInterpreterUnavailableException::unavailable();
+        throw $invalidAnswer ?? SaleInterpreterUnavailableException::unavailable();
     }
 
     /** Whole seconds left before the deadline of the request, never negative. */
