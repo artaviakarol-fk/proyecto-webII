@@ -1,0 +1,28 @@
+# Demo de la auditoría a ArchivumParfums (pista 3). Se usa con: bash demo.sh preparar
+name: auditoria-archivum
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD: postgres
+    # Registra cada consulta: así la demo muestra la que llega a PostgreSQL.
+    command: ["postgres", "-c", "log_statement=all"]
+    volumes:
+      - datos:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 3s
+      retries: 40
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8100:8100"
+    volumes:
+      - ..:/kit:ro
+      - codigo:/app
+volumes:
+  datos:
+  codigo:

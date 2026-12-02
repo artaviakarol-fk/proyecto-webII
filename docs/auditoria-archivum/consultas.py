@@ -4,10 +4,11 @@ Las consultas se cuentan en el registro de PostgreSQL (log_statement=all): se an
 registro antes de la petición y se cuentan las sentencias nuevas cuando termina. Uso:
     python3 consultas.py [etiqueta]
 """
-import json, re, sys, time, urllib.request, statistics
+import json, os, re, sys, time, urllib.request, statistics
 
 BASE = "http://127.0.0.1:8100/api/v1"
-LOG = "/tmp/pg18.log"
+# Registro de PostgreSQL con log_statement=all. En la demo con Docker se pasa con PG_LOG.
+LOG = os.environ.get("PG_LOG", "/tmp/pg18.log")
 TIENDA = "archivumparfums"
 
 
@@ -38,7 +39,7 @@ STMT = re.compile(rb"(statement|execute [^:]*): ")
 
 
 def queries_since(offset):
-    time.sleep(0.15)
+    time.sleep(float(os.environ.get("PG_LOG_ESPERA", "0.15")))
     with open(LOG, "rb") as f:
         f.seek(offset)
         lines = f.read().splitlines()
@@ -104,7 +105,10 @@ def main():
         if "--sql" in sys.argv and name in sys.argv:
             print(b"\n".join(sql).decode(errors="replace"))
 
-    json.dump(rows, open(f"resultados/consultas-{label}.json", "w"), ensure_ascii=False, indent=1)
+    try:
+        json.dump(rows, open(f"resultados/consultas-{label}.json", "w"), ensure_ascii=False, indent=1)
+    except OSError:
+        pass  # en la demo la carpeta del kit es de solo lectura
     print(f"{'ruta':32} {'st':>3} {'cons':>4} {'ctl':>3} {'ms':>7} {'bytes':>7} {'elem':>4}")
     for r in rows:
         print(f"{r['ruta']:32} {r['status']:>3} {r['consultas']:>4} {r['de_control']:>3} {r['ms_mediana']:>7} {r['bytes']:>7} {str(r['elementos']):>4}")

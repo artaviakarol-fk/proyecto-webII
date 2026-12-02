@@ -1,0 +1,65 @@
+{
+  "info": {
+    "name": "Demo auditoría ArchivumParfums (copia local)",
+    "description": "Prueba de concepto del hallazgo 1 sobre la COPIA LOCAL de ArchivumParfums v-avance2 que levanta preparar.bat (http://localhost:8100). Nunca apunta al servidor del otro equipo.\n\n1. Enviar '1. Iniciar sesión como la dueña': guarda el token solo.\n2. Enviar '2. Lista de pedidos del panel' y mirar el tiempo (arriba a la derecha de la respuesta) y meta.total.\n3. Doble clic en despues.bat y volver a enviar la petición 2: el tiempo baja.\n4. Al terminar, volver.bat.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base", "value": "http://localhost:8100/api/v1" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Iniciar sesión como la dueña",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('token', body.data ? body.data.token : body.token);",
+              "pm.test('Sesión iniciada y token guardado', () => pm.expect(pm.collectionVariables.get('token')).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"correo\": \"duena@archivumparfums.test\",\n  \"contrasena\": \"demo-archivum\",\n  \"dispositivo\": \"postman-demo\"\n}"
+        },
+        "url": "{{base}}/sesiones"
+      }
+    },
+    {
+      "name": "2. Lista de pedidos del panel (hallazgo 1)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "console.log(`Pedidos en la respuesta: ${body.data.length} | pedidos en la tienda: ${body.meta.total} | tiempo: ${pm.response.responseTime} ms`);",
+              "pm.test(`Muestra ${body.data.length} de ${body.meta.total} pedidos en ${pm.response.responseTime} ms`, () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{base}}/panel/pedidos"
+      }
+    }
+  ]
+}
