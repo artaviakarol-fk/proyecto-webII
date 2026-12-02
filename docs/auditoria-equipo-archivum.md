@@ -1,270 +1,320 @@
-# Auditoría de rendimiento y costo · ArchivumParfums
+# Auditoría de rendimiento y costo: ArchivumParfums
 
-Auditoría cruzada de la Investigación 2 (ISW-621), **pista 3: Rendimiento y costo**.
+Auditoría cruzada de la Investigación 2 (ISW-621), pista 3: Rendimiento y costo.
 
-| | |
+| Elemento | Información |
 |---|---|
 | Equipo auditor | Minisúper Teresita: Jania Hernández Dormuz y Karol Artavia |
 | Equipo auditado | ArchivumParfums ([JAguilar4k/ArchivumParfums-Hexagonal](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal)) |
 | Versión auditada | Etiqueta `v-avance2`, commit `dd2f31c2`, del 17/11/2026 |
 | Fecha de la auditoría | 1/12/2026 |
-| Archivos para repetir las mediciones | [`docs/auditoria-archivum/`](auditoria-archivum/) |
+| Issues abiertos | [#361](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/361), [#362](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/362) y [#363](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/363) |
+| Pull request de corrección | [#364](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/pull/364) |
+| Archivos para repetir las mediciones | `docs/auditoria-archivum/` |
 
-## Resumen
+## 1. Resumen
 
-La API de ArchivumParfums responde rápido y está bien construida para su tamaño. En la copia local, con unos 200 perfumes y 3.000 pedidos, casi todas las rutas responden en menos de 80 ms en el percentil 95 con 10 personas usándola a la vez. Ninguna ruta tiene el problema N+1: la cantidad de consultas no crece con la cantidad de datos.
+La API de ArchivumParfums está bien construida para su tamaño. En una copia local con 203 perfumes y 3.015 pedidos ficticios, todas las rutas de la vitrina responden en menos de 130 ms en el percentil 95 con 10 personas usándola a la vez, y ninguna lista tiene el problema N+1: la cantidad de consultas no crece con la cantidad de datos.
 
-Encontramos tres hallazgos reales, ninguno crítico:
+Encontramos tres hallazgos, ninguno crítico:
 
-1. **Media.** La lista de pedidos del panel lee de la base **todos** los pedidos de la tienda y después recorta la página en PHP. Con 3.000 pedidos, mostrar 15 tarda 854 ms en lugar de 40 ms. Con 30 personas conectadas, esa ruta llega a 4,8 s y frena a todas las demás: la capacidad del servidor baja de 91 a 52 peticiones por segundo.
-2. **Media.** El recomendador con IA envía el catálogo completo al modelo en cada consulta. Con 200 perfumes son unos 20.000 tokens por recomendación, cerca de US$7 por cada mil recomendaciones. Eso es miles de veces más que el costo de servidor de una petición normal.
-3. **Baja.** La tabla `order_lines` no tiene índice por pedido. Hoy no se nota, pero cada lectura de líneas recorre la tabla completa.
+1. **Media.** La lista de pedidos del panel trae de la base de datos todos los pedidos de la tienda y después recorta la página en PHP. Con 3.015 pedidos, mostrar 15 tarda cerca de 1,6 s. Con 30 personas a la vez esa ruta llega a 5,2 s y frena a todas las demás.
+2. **Media.** El recomendador con IA envía el catálogo completo al modelo en cada consulta. Con 200 perfumes son unos 20.400 tokens, cerca de US$7 por cada mil recomendaciones.
+3. **Baja.** La tabla `order_lines` no tiene índice por pedido, así que cada lectura de las líneas de un pedido recorre la tabla completa.
 
-Enviamos un pull request que corrige el hallazgo 1, con una prueba que falla antes del arreglo y pasa después. Con ese cambio, el percentil 95 de la ruta baja de 1,23 s a 89 ms con 10 personas, y de 4,8 s a 241 ms con 30.
+Enviamos un pull request que corrige el hallazgo 1, con una prueba automatizada que falla antes del arreglo y pasa después. Con ese cambio, la lista de pedidos baja de 1,6 s a unos 70 ms, y con 30 personas la capacidad de la API sube de 48 a 83 peticiones por segundo.
 
-**Recomendación principal:** aplicar el PR y paginar también en la base de datos las listas del cliente (`cuenta/pedidos` y `cuenta/citas`), que tienen el mismo patrón.
+**Recomendación principal:** aceptar el PR #364 y aplicar la misma paginación en la base de datos a las listas del cliente (`cuenta/pedidos` y `cuenta/citas`), que tienen el mismo patrón.
 
-## Alcance
+## 2. Alcance y método
 
-**Lo que se auditó.** La API `archivum-api-hexagonal` en la etiqueta `v-avance2`. Se revisaron los cinco puntos que exige la pista:
+### 2.1. Alcance
 
-- percentil 95 bajo carga;
-- consultas por petición y detección de N+1;
-- tamaño de las respuestas;
-- uso de índices con `EXPLAIN`;
-- costo por cada mil peticiones.
+**Lo que se auditó.** La API `archivum-api-hexagonal` en la etiqueta `v-avance2`, en los cinco temas que pide la pista: percentil 95 bajo carga, consultas por petición y N+1, tamaño de las respuestas, índices y costo por cada mil peticiones.
 
 **Lo que quedó fuera.**
 
 - El despliegue público del equipo. Por las reglas de la investigación, la carga se ejecutó solo sobre una copia propia.
-- El cliente web: `archivum-web` no forma parte de la etiqueta.
+- El cliente web `archivum-web`, que no forma parte de la etiqueta.
 - Las pasarelas de pago, WhatsApp y el proveedor de IA. No se llamó a ningún servicio de terceros: el costo de la IA se calculó con el tamaño del prompt, sin ejecutarlo.
 - Los temas de seguridad y de preparación para producción, que corresponden a otras pistas.
 
-**Corrección del PR.** El arreglo se preparó sobre `main` (commit `a0a860c4`) y no sobre la etiqueta, porque es ahí donde el equipo lo puede fusionar. El código afectado es el mismo en las dos versiones.
+### 2.2. Entorno y datos
 
-## Método
+La copia se levanta con Docker en la computadora del equipo auditor, con la carpeta `docs/auditoria-archivum/demo/`. La API se instaló con el instalador del propio proyecto (`php artisan archivum:install`) y se ejecuta como en producción: `APP_DEBUG=false`, configuración y rutas en caché, OPcache activado y 4 procesos de PHP. PostgreSQL registra cada consulta (`log_statement=all`) para poder contarlas.
 
-**Entorno.** Máquina Linux con 2 núcleos y 7 GB de RAM, PostgreSQL 18.7 y PHP 8.6. La API se instaló con su propio instalador (`php artisan archivum:install`) y se ejecutó así:
+Los datos de demostración traen solo 4 perfumes y ningún pedido, y con tan pocos datos los problemas de rendimiento no se notan. Por eso se agregaron datos ficticios: 196 perfumes con sus presentaciones, notas y botellas (`ampliar-datos.sql`), 45 pedidos y 18 citas creados por la API como lo haría una persona clienta (`generar-pedidos-citas.py`), y esos pedidos copiados hasta 3.015, con 12.060 líneas (`ampliar-pedidos.sql`).
 
-- con `APP_DEBUG=false` y la configuración y las rutas en caché;
-- con OPcache activado;
-- con el servidor integrado de PHP y 4 procesos en paralelo, en lugar de PHP-FPM.
+![Figura 1. Copia local de ArchivumParfums: contenedores, versión auditada, versión de PHP y cantidad de datos.](auditoria-archivum/evidencias/02-entorno.png)
 
-Por eso, los tiempos absolutos son una referencia. Las comparaciones entre "antes" y "después" sí son válidas, porque se midieron en el mismo entorno.
+Los tiempos absolutos dependen de la máquina y del registro de consultas, así que son una referencia. Las comparaciones entre "antes" y "después" sí son válidas, porque se midieron en el mismo entorno y el mismo día.
 
-**Datos.** Los datos de demostración traen solo 4 perfumes visibles y ningún pedido. Con tan pocos datos, el N+1 y la paginación en memoria no se notan, así que se agregaron datos ficticios en la copia local:
+**Herramientas.** `consultas.py` y `n-mas-1.py` cuentan las consultas de cada petición en el registro de PostgreSQL. k6 genera la carga con dos grupos a la vez durante 30 segundos: personas clientas en la vitrina (lista de perfumes, detalle, servicios y disponibilidad) y la dueña en el panel (pedidos, perfumes y botellas), en proporción de 5 a 1 (`carga.js`). Los índices se revisaron con `EXPLAIN ANALYZE`. Todas las capturas de este informe se tomaron con `demo/evidencias.bat`, que repite cada medición.
 
-- 196 perfumes, cada uno con 3 presentaciones, notas, etiquetas y una botella abierta (`ampliar-datos.sql`);
-- 45 pedidos y 16 citas creados **por la API**, como lo haría una persona clienta (`generar-pedidos-citas.py`);
-- esos 45 pedidos copiados hasta 3.015, con 12.060 líneas, para simular unos meses de historial (`ampliar-pedidos.sql`).
+## 3. Lista de los puntos verificables
 
-**Herramientas.**
+| ID | Punto verificable | Veredicto | Evidencia |
+|---|---|---|---|
+| P01 | Consultas por petición | Cumple | Figura 2 |
+| P02 | Detección de N+1 | Cumple | Figura 3 |
+| P03 | Percentil 95 bajo carga | Cumple parcialmente | Figuras 4 y 5 |
+| P04 | Tamaño de las respuestas | Cumple | Figura 2 |
+| P05 | Uso de índices | Cumple parcialmente | Figura 6 |
+| P06 | Costo por cada mil peticiones: servidor | Cumple | Figura 5 |
+| P07 | Costo por cada mil peticiones: IA | Cumple parcialmente | Figura 7 |
 
-- **Consultas por petición:** se activó `log_statement=all` en PostgreSQL y se contaron las sentencias de cada petición, una petición a la vez (`consultas.py`). Esto no modifica el código del equipo.
-- **Carga:** k6 con dos escenarios en paralelo durante 60 segundos (`carga.js`):
-  - **vitrina:** una persona clienta que ve la lista de perfumes, un detalle, los servicios y la disponibilidad;
-  - **panel:** la dueña revisando pedidos, perfumes y botellas.
-  Se corrió con 10 y con 30 usuarios.
-- **Índices:** `EXPLAIN ANALYZE` en PostgreSQL.
+De los siete puntos, cuatro cumplen y tres cumplen parcialmente. De ellos salen tres hallazgos: dos de severidad media y uno de severidad baja.
 
-## Resultados por punto de la pista
+## 4. Desarrollo y evidencia de los puntos verificables
 
-### Consultas por petición y N+1: bien
+### 4.1. P01: Consultas por petición
 
-Cada petición hace entre **7 y 13 consultas**. Cinco de ellas son fijas en todas las rutas:
+**Verificación:** se pidió cada ruta principal de la API una vez y se contaron las consultas SQL que llegaron a PostgreSQL por esa petición.
 
-- la zona horaria;
-- el `search_path`;
-- el inicio de la transacción;
-- `set_config` con la tienda, que activa la seguridad a nivel de fila;
-- el cierre de la transacción.
+**Resultado:** cada petición hace entre 7 y 14 consultas. Cinco de ellas (columna `ctl`) se repiten en todas las rutas: la zona horaria, el `search_path`, el inicio de la transacción, el `set_config` con la tienda que activa la seguridad a nivel de fila, y el cierre. Es un costo razonable a cambio de aislar las tiendas en la base de datos. Las rutas públicas buscan la tienda dos veces, por el *slug* y por el *id*; es una consulta de menos de 1 ms y no se reporta como hallazgo.
 
-Es un costo razonable por tener el aislamiento entre tiendas en la base de datos.
+![Figura 2. Consultas, tiempo y tamaño de cada ruta, una petición a la vez.](auditoria-archivum/evidencias/03-consultas-por-peticion.png)
 
-**No hay N+1.** Las rutas que listan hacen las mismas consultas con 4 perfumes que con 203, y con 0 pedidos que con 3.015:
+**Archivo de referencia:** `docs/auditoria-archivum/consultas.py`.
 
-| Ruta | Con datos de demo | Con datos ampliados |
-|---|---|---|
-| Vitrina: lista de perfumes | 10 | 10 |
-| Panel: perfumes | 13 | 13 |
-| Panel: botellas | 11 | 10 |
-| Panel: pedidos | 10 | 11 |
-| Cliente: mis citas | 9 | 10 |
+**Veredicto:** Cumple.
 
-Las relaciones (notas, etiquetas, presentaciones y líneas de pedido) se cargan con una sola consulta `IN (...)` por relación.
+### 4.2. P02: Detección de N+1
 
-Encontramos una duplicación menor: las rutas públicas buscan la tienda dos veces, primero por el *slug* y después por el *id*. Es una consulta extra de menos de 1 ms; no la reportamos como hallazgo.
+**Verificación:** se pidieron las listas de perfumes y de botellas con 5, 20 y 100 elementos por página. Si hubiera N+1, las consultas aumentarían con cada elemento.
 
-### Percentil 95 bajo carga: bien, excepto la lista de pedidos del panel
+**Resultado:** las consultas no cambian con el tamaño de la página: 10 en la vitrina, 13 o 14 en el panel de perfumes y 10 en botellas, ya sean 5 o 100 elementos. La diferencia de una consulta en el panel de perfumes no depende del tamaño de la página. Las relaciones (notas, etiquetas, presentaciones y líneas) se cargan con una sola consulta `IN (...)` por relación.
 
-Con 10 usuarios, el p95 general fue de **70 ms**, sin ningún error. Por ruta:
+![Figura 3. Consultas por petición con 5, 20 y 100 elementos por página.](auditoria-archivum/evidencias/04-n-mas-1.png)
 
-| Ruta | p95 |
+**Archivo de referencia:** `docs/auditoria-archivum/n-mas-1.py`.
+
+**Veredicto:** Cumple.
+
+### 4.3. P03: Percentil 95 bajo carga
+
+**Verificación:** se ejecutó k6 durante 30 segundos con 10 personas en la vitrina y 2 en el panel, y después con 30 y 6.
+
+**Resultado:** con 10 personas, el percentil 95 general fue de 116 ms, sin errores, y todas las rutas quedaron por debajo de 130 ms, excepto la lista de pedidos del panel, con 2,25 s. Con 30 personas el servidor llega a 47,7 peticiones por segundo; la lista de pedidos sube a 5,24 s y el percentil 95 general a 873 ms, porque esa sola ruta ocupa los procesos de PHP y hace esperar a la vitrina.
+
+![Figura 4. Carga con 10 personas en la vitrina y 2 en el panel, sin el arreglo.](auditoria-archivum/evidencias/07-k6-10-usuarios-antes.png)
+
+![Figura 5. Carga con 30 personas en la vitrina y 6 en el panel, sin el arreglo.](auditoria-archivum/evidencias/08-k6-30-usuarios-antes.png)
+
+**Archivo de referencia:** `docs/auditoria-archivum/carga.js`.
+
+**Veredicto:** Cumple parcialmente.
+
+**Hallazgo asociado:** H-01, lista de pedidos del panel, severidad media.
+
+**Recomendación:** paginar la lista de pedidos en la base de datos (PR #364).
+
+### 4.4. P04: Tamaño de las respuestas
+
+**Verificación:** se midió el tamaño de cada respuesta en la misma corrida de la figura 2 (columnas `bytes` y `elem`).
+
+**Resultado:** las listas están paginadas y el máximo de `por_pagina` es 100, así que ninguna respuesta crece sin control. Una página de perfumes de la vitrina pesa 11 KB (20 perfumes), la del panel 16 KB, la de botellas 11 KB y la de pedidos 25 KB (15 pedidos con sus líneas). El problema de la lista de pedidos no está en lo que responde, sino en lo que lee de la base para responder eso.
+
+**Archivo de referencia:** `docs/auditoria-archivum/consultas.py`.
+
+**Veredicto:** Cumple.
+
+### 4.5. P05: Uso de índices
+
+**Verificación:** se revisaron los índices de las tablas que se leen en las listas y se ejecutó `EXPLAIN ANALYZE` sobre la lectura de las líneas de una página de pedidos.
+
+**Resultado:** las citas tienen índices por tienda y fecha y una restricción de exclusión para los traslapes; los pedidos tienen índices por cliente y por estado. La excepción es `order_lines`: solo tiene índices en `id` y en `(id, business_id)`. Para devolver las 60 líneas de 15 pedidos, PostgreSQL recorre la tabla completa (*Seq Scan*) y descarta 12.000 filas.
+
+![Figura 6. Índices de order_lines y plan de la consulta de las líneas de 15 pedidos.](auditoria-archivum/evidencias/05-explain-order-lines.png)
+
+**Veredicto:** Cumple parcialmente.
+
+**Hallazgo asociado:** H-03, `order_lines` sin índice por pedido, severidad baja.
+
+**Recomendación:** crear un índice en `order_lines (business_id, order_id)`.
+
+### 4.6. P06: Costo por cada mil peticiones del servidor
+
+**Verificación:** se calculó el costo con la capacidad medida en la figura 5 y el precio del servidor que usa el equipo.
+
+**Resultado:** el equipo despliega en un VPS-1 de OVHcloud (2 vCores, 4 GB de RAM, US$4,54 al mes). Con la capacidad medida de 47,7 peticiones por segundo, un mes de 30 días alcanza para unos 124 millones de peticiones, o sea US$0,00004 por cada mil si el servidor trabaja al máximo. Si trabaja en promedio al 10 %, el costo es de US$0,0004 por cada mil. Con el arreglo del PR la capacidad pasa a 82,8 peticiones por segundo y el costo baja casi a la mitad. En cualquier caso, el servidor es prácticamente gratis por petición.
+
+**Veredicto:** Cumple.
+
+### 4.7. P07: Costo por cada mil peticiones de la IA
+
+**Verificación:** se armó el mismo prompt que usa el recomendador, con el catálogo de la copia, y se midió su tamaño sin enviarlo al proveedor.
+
+**Resultado:** con 200 perfumes, el prompt mide 81.670 caracteres, unos 20.400 tokens. El modelo `gemini-3.5-flash-lite` cuesta US$0,30 por millón de tokens de entrada y US$2,50 por millón de salida. Con unos 400 tokens de respuesta, cada recomendación cuesta cerca de US$0,007, o sea US$7 por cada mil recomendaciones. Una sola recomendación cuesta lo mismo que unas 190.000 peticiones normales al servidor.
+
+![Figura 7. Tamaño del prompt del recomendador con el catálogo de 200 perfumes.](auditoria-archivum/evidencias/06-tamano-del-prompt.png)
+
+**Archivo de referencia:** `docs/auditoria-archivum/medir-prompt.php`.
+
+**Veredicto:** Cumple parcialmente.
+
+**Hallazgo asociado:** H-02, catálogo completo en el prompt, severidad media.
+
+**Recomendación:** filtrar los candidatos antes de enviarlos al modelo.
+
+## 5. Hallazgos
+
+### 5.1. Resumen de los hallazgos
+
+| ID | Hallazgo | Severidad | Punto | Issue |
+|---|---|---|---|---|
+| H-01 | La lista de pedidos del panel lee todos los pedidos y pagina en PHP | Media | P03 | [#361](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/361) |
+| H-02 | El recomendador envía el catálogo completo al modelo | Media | P07 | [#362](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/362) |
+| H-03 | `order_lines` no tiene índice por pedido | Baja | P05 | [#363](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/363) |
+
+### 5.2. H-01: La lista de pedidos del panel lee todos los pedidos y pagina en PHP
+
+**Severidad:** Media. Degrada el servicio, pero no compromete datos ni cobros.
+
+**Ubicación:** `GET /api/v1/panel/pedidos`. `EloquentOrderRepository::all()` ejecuta `->get()` sin `LIMIT`, con todas las líneas de cada pedido, y después `BusinessOrderController::index` recorta la página con `array_slice` y cuenta el total con `count()` en PHP. El mismo patrón está en `CustomerOrderController::index` (`cuenta/pedidos`) y en `CustomerAppointmentController::index` (`cuenta/citas`).
+
+**Cómo reproducirlo:**
+
+1. Levantar la copia con `demo/preparar.bat` (la primera vez tarda de 10 a 20 minutos).
+2. Ejecutar `demo/antes.bat`, que inicia sesión como `duena@archivumparfums.test` y pide `GET /api/v1/panel/pedidos` tres veces.
+3. Revisar la consulta de pedidos que quedó en el registro de PostgreSQL.
+
+**Resultado obtenido:** cada petición tarda entre 1,56 y 1,61 s para devolver 15 de 3.015 pedidos, y la consulta termina en `order by ... desc` **sin `LIMIT`** (figura 8 de la sección 6).
+
+**Impacto:** la respuesta siempre tiene 15 pedidos, pero el trabajo crece con todo el historial de la tienda: la base envía todos los pedidos y PHP construye un objeto por cada pedido y cada línea. Cada mes la pantalla principal de la dueña se vuelve más lenta, aunque no cambie lo que ve. Bajo carga, esa ruta ocupa los procesos de PHP y retrasa también a las personas clientas de la vitrina.
+
+**Recomendación:** paginar en la base con `count()` y `offset()/limit()`, como ya lo hacen `PostgresBottleReader::page()` y `movements()` en el mismo proyecto. Para `cuenta/pedidos` y `cuenta/citas`, que juntan varias tiendas, hacer una sola consulta ordenada con `LIMIT` sobre las tiendas de la persona, o paginar por cursor.
+
+**Reporte:** issue #361. **Corrección propuesta:** pull request #364.
+
+### 5.3. H-02: El recomendador envía el catálogo completo al modelo en cada consulta
+
+**Severidad:** Media. Afecta el costo y la calidad del servicio, no los datos.
+
+**Ubicación:** `POST /api/v1/tiendas/{tienda}/recomendaciones`. `ShowcaseRecommendableCatalog::perfumes()` lee todos los perfumes visibles con `->get()`, sin límite, y `RecommendationAgent::instructions()` los convierte a JSON dentro del prompt.
+
+**Cómo reproducirlo:** con la copia levantada, ejecutar `php artisan tinker --execute="require '/kit/medir-prompt.php';"` dentro del contenedor `api`. El archivo arma el mismo prompt que el agente y mide su tamaño, sin llamar al proveedor (figura 7).
+
+**Resultado obtenido:** `perfumes=200 caracteres=81670 tokens_aprox=20417`.
+
+**Impacto:** el costo y el tiempo de cada recomendación crecen con el catálogo, aunque la persona pida algo muy concreto: unos US$7 por cada mil recomendaciones solo en la entrada. En la capa gratuita de Gemini, un prompt grande agota la cuota más rápido, y entonces el sistema responde con su recomendador por reglas en lugar de la IA. El límite de 10 recomendaciones por minuto por IP evita el abuso, pero no reduce el costo del uso normal.
+
+**Recomendación:** filtrar antes de enviar (por familia, notas o presupuesto si el texto los menciona) y mandar como máximo unos 40 candidatos, solo con los campos que el modelo usa. Registrar los tokens de cada respuesta para medir el costo real.
+
+**Reporte:** issue #362. El equipo ya trabajaba en este cambio en su PR #358, abierto después de la etiqueta; lo reconocimos con un comentario en el issue.
+
+### 5.4. H-03: `order_lines` no tiene índice por pedido
+
+**Severidad:** Baja. Es una mejora recomendable que hoy no afecta el funcionamiento.
+
+**Ubicación:** tabla `order_lines`. Su llave foránea es `(order_id, business_id)`, pero solo tiene índices en `id` y en `(id, business_id)`.
+
+**Cómo reproducirlo:** ejecutar en `psql` el `EXPLAIN ANALYZE` de la figura 6.
+
+**Resultado obtenido:** `Seq Scan on order_lines`, con `Rows Removed by Filter: 12000` para devolver 60 líneas.
+
+**Impacto:** hoy tarda unos pocos milisegundos, pero el costo crece con el total de líneas de la tienda en cada lectura de un pedido: en el detalle, en las listas, en los cambios de estado y en el borrado en cascada desde `orders`.
+
+**Recomendación:** agregar una migración con un índice en `order_lines (business_id, order_id)`. Junto con el arreglo de H-01, conviene también un índice en `orders (business_id, created_at DESC, id DESC)` para el orden de la lista.
+
+**Reporte:** issue #363.
+
+## 6. Prueba de concepto reproducible
+
+### 6.1. Descripción
+
+La prueba de concepto demuestra el hallazgo H-01: para mostrar 15 pedidos, la API trae de la base todos los pedidos de la tienda. Se ejecuta en vivo con la copia local y se repite con el arreglo del PR #364 para comparar.
+
+### 6.2. Configuración del entorno
+
+| Elemento | Configuración |
 |---|---|
-| Vitrina: servicios | 44 ms |
-| Vitrina: detalle | 58 ms |
-| Vitrina: disponibilidad | 62 ms |
-| Vitrina: perfumes | 75 ms |
-| Panel: botellas | 47 ms |
-| Panel: perfumes | 76 ms |
-| **Panel: pedidos** | **1,23 s** |
+| Proyecto | ArchivumParfums, API `archivum-api-hexagonal` |
+| Versión auditada | Etiqueta `v-avance2` |
+| Ambiente | Copia local en Docker: PHP 8.4 y PostgreSQL 18 |
+| Servidor | `http://localhost:8100` |
+| `APP_DEBUG` | `false` |
+| Datos | 203 perfumes, 3.015 pedidos y 12.060 líneas, todos ficticios |
+| Usuario | `duena@archivumparfums.test` |
+| Petición | `GET /api/v1/panel/pedidos` |
 
-Con 30 usuarios el servidor se satura en 52 peticiones por segundo. El p95 general sube a 559 ms y el de la lista de pedidos a 4,8 s. Esa sola ruta ocupa los procesos de PHP y hace esperar a todas las demás. Después del arreglo del PR, con 30 usuarios:
+### 6.3. Pasos
 
-- la capacidad sube a **91 peticiones por segundo**;
-- el p95 general baja a **211 ms**;
-- el p95 de la lista de pedidos baja a **241 ms**;
-- sigue sin haber errores.
+1. `demo/preparar.bat`: descarga la versión auditada, la instala y carga los datos. Se hace una sola vez.
+2. `demo/antes.bat`: pide la lista de pedidos con el código original y muestra la consulta registrada.
+3. `demo/despues.bat`: aplica el arreglo del PR #364, reinicia la API y repite la misma petición.
+4. `demo/volver.bat` deja la copia otra vez en `v-avance2`; `demo/apagar.bat` la detiene.
 
-El inicio de sesión tarda 270 ms porque usa bcrypt con 12 rondas. Es correcto que sea lento: así se frena la adivinación de contraseñas, y además tiene un límite de 10 intentos por minuto.
+También se puede mostrar con Postman, importando `demo/demo-auditoria.postman_collection.json`: la primera petición inicia sesión y guarda el token, y la segunda pide la lista de pedidos.
 
-### Tamaño de las respuestas: bien
+### 6.4. Resultado
 
-Las listas están paginadas y el máximo de `por_pagina` es 100, así que ninguna respuesta puede crecer sin control. Tamaños medidos:
+![Figura 8. Prueba de concepto sin el arreglo: unos 1,6 s por petición y la consulta sin LIMIT.](auditoria-archivum/evidencias/09-prueba-de-concepto-antes.png)
 
-| Ruta | Tamaño por elemento | Tamaño de la página |
+![Figura 9. La misma petición con el arreglo del PR #364: unos 70 ms y la consulta con LIMIT 15 OFFSET 0.](auditoria-archivum/evidencias/10-prueba-de-concepto-despues.png)
+
+| Medida | Sin el arreglo | Con el arreglo |
 |---|---|---|
-| Vitrina: perfumes | ≈ 550 B | 11 KB (20 perfumes) |
-| Panel: perfumes | ≈ 810 B | 16 KB (20 perfumes) |
-| Panel: botellas | ≈ 540 B | 11 KB (20 botellas) |
-| Panel: pedidos | ≈ 1,7 KB | 25 KB (15 pedidos de 4 líneas) |
+| Tiempo de la petición | 1.555 a 1.607 ms | 68 a 77 ms |
+| Pedidos en la respuesta | 15 de 3.015 | 15 de 3.015 |
+| Consulta de pedidos | Sin `LIMIT` | Con `LIMIT 15 OFFSET 0` |
+| p95 de la lista con 10 personas | 2,25 s | 159 ms |
+| p95 de la lista con 30 personas | 5,24 s | 320 ms |
+| p95 general con 30 personas | 873 ms | 303 ms |
+| Capacidad con 30 personas | 47,7 peticiones por segundo | 82,8 peticiones por segundo |
 
-El problema de la lista de pedidos no está en lo que responde, sino en lo que lee de la base para responder eso.
+![Figura 10. Carga con 10 personas en la vitrina y 2 en el panel, con el arreglo.](auditoria-archivum/evidencias/11-k6-10-usuarios-despues.png)
 
-### Índices: bien, con una excepción
+![Figura 11. Carga con 30 personas en la vitrina y 6 en el panel, con el arreglo.](auditoria-archivum/evidencias/12-k6-30-usuarios-despues.png)
 
-Las citas tienen índices por tienda y fecha, por tienda y cliente, y una restricción de exclusión para los traslapes. Los pedidos tienen índices por cliente y por estado y vencimiento. La excepción es `order_lines`, que no tiene índice por `order_id` (hallazgo 3).
+## 7. Pull request de corrección
 
-### Costo por cada mil peticiones
+### 7.1. Descripción de la corrección
 
-**Servidor.** El equipo despliega en un VPS de OVHcloud. El VPS-1 tiene 2 vCores y 4 GB de RAM y cuesta US$4,54 al mes, una capacidad comparable con la máquina de la prueba.
+Se eligió el hallazgo H-01 porque es el que más afecta la capacidad del sistema. La corrección se hizo en una rama de nuestro fork, sin tocar las ramas del equipo auditado.
 
-- Con la capacidad medida de 52 peticiones por segundo, el costo es de US$0,00003 por cada mil peticiones si el servidor trabaja al máximo todo el mes.
-- Si el servidor trabaja en promedio al 10 %, el costo sube a US$0,0003 por cada mil.
-- Con el arreglo del PR, la capacidad pasa a 91 peticiones por segundo y el costo baja casi a la mitad.
+| Elemento | Información |
+|---|---|
+| Hallazgo corregido | H-01 (severidad media) |
+| Issue asociado | #361 |
+| Pull request | #364: *perf(orders): page the owner orders in the database* |
+| Rama | `Jania02:perf/paginar-pedidos-panel` |
+| Rama destino | `main` |
+| Commit | `c2dc079` |
+| Archivos modificados | 6 |
+| Líneas | 58 agregadas y 8 eliminadas |
+| Integración continua | Aprobada (CI/Quality y CI/Web) |
+| Estado | Abierto, a la espera de la revisión del equipo |
 
-En cualquier caso, el servidor es prácticamente gratis por petición.
+### 7.2. Solución implementada
 
-**IA.** El recomendador usa `gemini-3.5-flash-lite`, que cuesta US$0,30 por millón de tokens de entrada y US$2,50 por millón de salida. Con 200 perfumes, el prompt mide 81.670 caracteres, unos 20.400 tokens; cada perfume aporta unos 100 tokens. Suponiendo unos 400 tokens de respuesta, cada recomendación cuesta cerca de US$0,007, o sea **US$7 por cada mil recomendaciones**.
+El PR corrige solo `panel/pedidos` y sigue la forma que el equipo ya usa para las botellas: el repositorio cuenta los pedidos y pide solo la página con `offset()` y `limit()`, el caso de uso devuelve esa página y el controlador ya no usa `array_slice`.
 
-Una sola recomendación cuesta lo mismo que unas 200.000 peticiones normales al servidor. Ahí está casi todo el costo variable del sistema (hallazgo 2).
+| Archivo | Cambio |
+|---|---|
+| `OrderSearch.php` | Método `page()` en el puerto de búsqueda |
+| `OrderPage.php` | DTO nuevo con la página y el total |
+| `EloquentOrderRepository.php` | `count()` y `offset()/limit()` en la base |
+| `ListBusinessOrders.php` | El caso de uso devuelve la página |
+| `BusinessOrderController.php` | Ya no recorta la página en PHP |
+| `OrderEndpointsTest.php` | Prueba nueva que falla antes y pasa después |
 
-## Hallazgos
+### 7.3. Prueba automatizada
 
-### Hallazgo 1 · Media · La lista de pedidos del panel lee todos los pedidos y pagina en PHP
+La prueba *reads from the database only the page of owner orders it answers* crea 12 pedidos y pide la página 2 de 5. Verifica el contenido y el orden de la página, `meta.total` y `meta.last_page`, y cuántos pedidos cargó Eloquent, contados con el evento `eloquent.retrieved`. Sin el arreglo falla porque carga los 12 pedidos; con el arreglo pasa porque carga solo 5. En el PR también pasan las 98 pruebas de `tests/Feature/Sales/Orders`, Pint y Larastan.
 
-**Dónde.** `GET /api/v1/panel/pedidos`. El problema está en dos archivos:
+![Figura 12. La prueba nueva sin el arreglo: falla porque se cargaron 12 pedidos en lugar de 5.](auditoria-archivum/evidencias/13-prueba-automatizada-antes.png)
 
-- `BusinessOrderController::index` llama a `ListBusinessOrders`, que usa `EloquentOrderRepository::all()`. Ese método ejecuta `->get()` sin `LIMIT`, con todas las líneas de cada pedido.
-- Después, el controlador recorta la página con `array_slice` y cuenta el total con `count()` en PHP.
+![Figura 13. La misma prueba con el arreglo: pasa.](auditoria-archivum/evidencias/14-prueba-automatizada-despues.png)
 
-El mismo patrón está en `CustomerOrderController::index` (`cuenta/pedidos`) y en `CustomerAppointmentController::index` (`cuenta/citas`).
+### 7.4. Publicación
 
-**Cómo reproducirlo.**
+Los tres issues y el pull request están publicados en el repositorio del equipo auditado. La integración continua del PR terminó en verde. El PR queda abierto para que el equipo decida si lo incorpora.
 
-1. Instalar la API con `archivum:install` y levantarla como se indica en "Método".
-2. Crear unos pedidos por la API con `generar-pedidos-citas.py` y multiplicarlos con `ampliar-pedidos.sql` hasta tener unos 3.000.
-3. Iniciar sesión como `duena@archivumparfums.test` con `POST /api/v1/sesiones`.
-4. Pedir la primera página de pedidos:
-   ```bash
-   curl -s -o /dev/null -w "%{http_code} %{time_total}s %{size_download}B\n" \
-     -H "Accept: application/json" -H "Authorization: Bearer $TOKEN" \
-     http://127.0.0.1:8100/api/v1/panel/pedidos
-   ```
-5. Con `log_statement=all`, revisar en el registro de PostgreSQL la consulta de pedidos.
+![Figura 14. Issues y pull request publicados en el repositorio auditado, con la integración continua aprobada.](auditoria-archivum/evidencias/01-github.png)
 
-**Resultado obtenido (prueba de concepto).**
+## 8. Recomendación al equipo
 
-- **Respuesta:** `200 0.85s 24951B`, con 15 pedidos y `meta.total = 3015`.
-- **Consulta registrada:**
-  ```sql
-  select "orders".*, "users"."name" as "customer_name", "businesses"."name" as "business_name"
-  from "orders" inner join "customers" ... where ... and "orders"."business_id" = $1
-  order by "orders"."created_at" desc, "orders"."id" desc
-  ```
-  Es decir, **sin `LIMIT`**. Después hay otra consulta que trae las 12.060 líneas de esos 3.015 pedidos.
-- **Comparación:** con 45 pedidos, la misma página tarda 40 ms.
+Aceptar el PR #364 y extender la misma paginación en base de datos a `cuenta/pedidos` y `cuenta/citas` antes de la entrega final. Es el único cambio que mueve la capacidad del sistema de forma medible: de 48 a 83 peticiones por segundo con 30 personas. Después, limitar el catálogo que se envía a la IA, porque ahí está casi todo el costo variable, y agregar el índice de `order_lines`.
 
-**Por qué es un problema.** La respuesta siempre tiene 15 pedidos, pero el trabajo crece con todo el historial de la tienda: la base envía todo y PHP construye un objeto de dominio por cada pedido y cada línea. Cada mes la pantalla principal de la dueña se vuelve más lenta, aunque no cambie nada en lo que ve. Bajo carga, la ruta ocupa los procesos de PHP y retrasa también a las personas clientas de la vitrina.
-
-**Severidad: Media.** Degrada el servicio, pero no compromete datos ni cobros.
-
-**Recomendación.**
-
-- Paginar en la base con `count()` y `offset()`/`limit()`, igual que ya lo hacen `PostgresBottleReader::page()` y `movements()` en el mismo proyecto. Es lo que hace el PR enviado.
-- Para `cuenta/pedidos` y `cuenta/citas`, que juntan varias tiendas, hacer una sola consulta ordenada con `LIMIT` sobre las tiendas de la persona, o paginar por cursor.
-
-### Hallazgo 2 · Media · El recomendador envía el catálogo completo al modelo en cada consulta
-
-**Dónde.** `POST /api/v1/tiendas/{tienda}/recomendaciones`.
-
-- `ShowcaseRecommendableCatalog::perfumes()` lee todos los perfumes visibles con `->get()`, sin límite.
-- `RecommendationAgent::instructions()` los convierte a JSON dentro del prompt.
-
-**Cómo reproducirlo, sin llamar al proveedor.**
-
-1. Con los datos ampliados (200 perfumes visibles), ejecutar `php artisan tinker --execute="require 'medir-prompt.php';"`.
-2. Ese archivo arma el mismo prompt que el agente, con el catálogo de la tienda, y mide su tamaño.
-
-**Resultado obtenido.** `perfumes=200 caracteres=81670 tokens_aprox=20417`.
-
-**Por qué es un problema.** El costo y el tiempo de cada recomendación crecen con el tamaño del catálogo, aunque la persona pida algo muy concreto. Con 200 perfumes son unos US$7 por cada mil recomendaciones solo en entrada. Además, en la capa gratuita de Gemini, un prompt grande agota la cuota más rápido. Cuando se agota, el sistema responde con su recomendador por reglas (R50) en lugar de la IA.
-
-**Severidad: Media.** Afecta el costo y la calidad del servicio, no los datos. El límite de 10 recomendaciones por minuto por IP evita que el costo se dispare por abuso, pero no lo reduce para el uso normal.
-
-**Recomendación.**
-
-- Filtrar antes de enviar: por familia, notas o presupuesto si el texto los menciona, y mandar como máximo unos 40 candidatos.
-- Mandar al modelo solo los campos que usa.
-- Registrar en el log los tokens de cada respuesta, para medir el costo real.
-
-### Hallazgo 3 · Baja · `order_lines` no tiene índice por pedido
-
-**Dónde.** Tabla `order_lines`. Su llave foránea es `(order_id, business_id)`, pero solo tiene índices en `id` y en `(id, business_id)`.
-
-**Cómo reproducirlo.** Ejecutar en `psql`:
-
-```sql
-EXPLAIN ANALYZE
-SELECT * FROM order_lines
-WHERE business_id = '<tienda>' AND order_id IN (<15 ids>);
-```
-
-**Resultado obtenido.** `Seq Scan on order_lines ... rows=60 ... Rows Removed by Filter: 12000`. Para devolver 60 líneas recorre 12.060 filas, en 0,9 ms.
-
-**Por qué es un problema.** Hoy no se nota, pero el costo crece con el total de líneas de la tienda en cada lectura de un pedido: en el detalle, en las listas y en los cambios de estado. Afecta también el borrado en cascada desde `orders`.
-
-**Severidad: Baja.** Es una mejora recomendable que hoy no afecta el funcionamiento.
-
-**Recomendación.** Agregar una migración en el submódulo de base de datos con un índice en `order_lines (business_id, order_id)`. Con el arreglo del hallazgo 1, conviene agregar también un índice en `orders (business_id, created_at DESC, id DESC)` para el orden de la lista.
-
-## Pull request de corrección
-
-El PR corrige solo el hallazgo 1, en `panel/pedidos`. Siguió la forma que el equipo ya usa para las botellas:
-
-- un DTO `OrderPage` en `Application/DTOs`;
-- el método `page()` en el puerto `OrderSearch` y en `EloquentOrderRepository`, con `count()` y `offset()/limit()` en la base;
-- el caso de uso `ListBusinessOrders` devuelve la página;
-- el controlador ya no usa `array_slice`.
-
-La prueba nueva, *reads from the database only the page of owner orders it answers*, crea 12 pedidos y pide la página 2 de 5. Verifica tres cosas:
-
-- el contenido y el orden de la página;
-- `meta.total` y `meta.last_page`;
-- cuántos `OrderModel` se cargaron, contados con el evento `eloquent.retrieved`.
-
-**Antes del arreglo** falla con `Failed asserting that 12 is identical to 5`. **Después** pasa. También pasan:
-
-- las 98 pruebas de `tests/Feature/Sales/Orders`;
-- 772 pruebas de seguridad, pagos y arquitectura;
-- Pint;
-- Larastan en nivel 8 sobre los archivos tocados.
-
-## Recomendación al equipo
-
-Aplicar el PR y extender la misma paginación en base de datos a `cuenta/pedidos` y `cuenta/citas` antes de la entrega final. Es el único cambio que mueve la capacidad del sistema de forma medible: de 52 a 91 peticiones por segundo en la misma máquina.
-
-Después, limitar el catálogo que se envía a la IA, porque es donde está casi todo el costo variable.
-
-Fuera de esta pista, queremos reconocer lo que el sistema hace bien. Las cargas con `with()`, la paginación en base de datos en la mayoría de las listas, el tope de `por_pagina` y la restricción de exclusión de las citas muestran que el equipo pensó en el rendimiento desde el diseño.
+También queremos reconocer lo que el sistema hace bien: las cargas con `with()` que evitan el N+1, la paginación en base de datos en la mayoría de las listas, el tope de `por_pagina` y la restricción de exclusión de las citas muestran que el equipo pensó en el rendimiento desde el diseño.
