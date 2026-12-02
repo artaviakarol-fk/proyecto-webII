@@ -15,6 +15,12 @@ final class SaleInterpreterUnavailableException extends ServiceUnavailableExcept
         return new self('sales.ai_unavailable');
     }
 
+    /** Every slot for the provider is taken by other drafts; trying again in a few seconds usually works. */
+    public static function busy(): self
+    {
+        return new self('sales.ai_busy');
+    }
+
     /** The provider answered something that does not pass the schema. */
     public static function invalidAnswer(): self
     {

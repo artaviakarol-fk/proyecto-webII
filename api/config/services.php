@@ -58,6 +58,10 @@ return [
         // Models to try, in order, when the first one is overloaded (503) or fails; comma separated.
         'fallback_models' => env('GEMINI_FALLBACK_MODELS', ''),
         'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com'),
+        // How many drafts may wait for the AI at the same time; the rest get a quick 503 so the API keeps answering.
+        'max_concurrent' => (int) env('GEMINI_MAX_CONCURRENT', 2),
+        // Cache store for those slots. It must not be the database: every request runs inside a transaction.
+        'lock_store' => env('GEMINI_LOCK_STORE', 'file'),
     ],
 
     'slack' => [

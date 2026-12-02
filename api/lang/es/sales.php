@@ -21,6 +21,7 @@ return [
 
     'ai_unavailable' => 'El asistente de IA no está disponible en este momento. Registre la venta a mano.',
     'ai_invalid_answer' => 'El asistente de IA respondió algo que no se pudo usar. Intente de nuevo o registre la venta a mano.',
+    'ai_busy' => 'El asistente de IA está atendiendo otras ventas. Intente en unos segundos o registre la venta a mano.',
     'ai_not_a_sale' => 'El texto no menciona ningún producto. Escriba qué se vende, por ejemplo: «2 leches y 1 pan».',
     'ai_text_invalid' => 'Escriba la venta en un texto de hasta :max caracteres.',
 
