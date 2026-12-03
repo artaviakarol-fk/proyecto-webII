@@ -135,6 +135,16 @@ final class Sale
         $this->paymentReference = $reference;
     }
 
+    /**
+     * The products the sale takes units of, so the screens can show their new stock.
+     *
+     * @return list<string>
+     */
+    public function productIds(): array
+    {
+        return array_map(fn (SaleLine $line): string => $line->productId->value, $this->lines);
+    }
+
     /** Tell whether the sale was closed on fiado, so its total is part of what a customer owes. */
     public function isOnFiado(): bool
     {

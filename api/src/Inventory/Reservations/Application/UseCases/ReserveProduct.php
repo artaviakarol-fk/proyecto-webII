@@ -13,6 +13,7 @@ use Src\Inventory\Reservations\Domain\Entities\Reservation;
 use Src\Inventory\Reservations\Domain\Exceptions\ReservationNotFoundException;
 use Src\Inventory\Shared\Domain\ValueObjects\ProductId;
 use Src\Shared\Domain\Contracts\CurrentUser;
+use Src\Shared\Domain\Contracts\LiveBoard;
 use Src\Shared\Domain\Contracts\NegocioContext;
 use Src\Shared\Domain\Contracts\TransactionRunner;
 
@@ -26,6 +27,7 @@ final readonly class ReserveProduct
         private ReservationRepository $reservations,
         private ReservationReader $reader,
         private ReservationDeadlines $deadlines,
+        private LiveBoard $board,
     ) {}
 
     /**
@@ -47,6 +49,12 @@ final readonly class ReserveProduct
         $this->transaction->run(function () use ($reservation): void {
             $this->reservations->save($reservation);
             $this->deadlines->expireAt($reservation->negocioId, $reservation->id, $reservation->expiresAt);
+            $this->board->publish($reservation->negocioId, 'reserva.creada', [
+                'id' => $reservation->id->value,
+                'producto_id' => $reservation->productId->value,
+                'cantidad' => $reservation->quantity,
+                'expira_en' => $reservation->expiresAt->format(DATE_ATOM),
+            ]);
         });
 
         return array_find(

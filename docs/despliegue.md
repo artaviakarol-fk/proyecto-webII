@@ -39,6 +39,8 @@ En el `.env` de la raíz:
 | `DB_PASSWORD` | Contraseña larga y nueva para el rol de la aplicación |
 | `DB_ADMIN_PASSWORD` | Otra contraseña larga y nueva para el dueño del esquema |
 | `DOMAIN` | La IP del VPS **con guiones** + `.sslip.io`. Si la IP es `51.79.10.20`: `51-79-10-20.sslip.io` |
+| `REVERB_APP_KEY` | Clave pública del tablero en vivo (la usa el navegador). Generar con `openssl rand -hex 16` |
+| `REVERB_APP_SECRET` | Secreto de Reverb, nunca se comparte. Generar con `openssl rand -hex 32` |
 
 Guardar con `Ctrl+O`, `Enter` y `Ctrl+X`. Este archivo nunca se sube al repositorio.
 
@@ -105,6 +107,25 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml exec api php art
 Después de cada despliegue hay que reiniciar el worker para que tome el código nuevo:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml restart queue scheduler
+docker compose -f docker-compose.yml -f docker-compose.prod.yml restart queue scheduler reverb
+```
+
+## Tablero en vivo (Reverb)
+
+El contenedor `reverb` corre `php artisan reverb:start`, el servidor de websockets del tablero en vivo. Cuando pasa algo en un negocio (una venta cobrada o anulada, una entrada de mercadería, una reserva, un abono o venta a fiado), Laravel le pasa el evento a Reverb por la red interna (`http://reverb:8080`) y Reverb se lo manda a los navegadores del personal que escuchan el canal privado `negocio.{id}`.
+
+| Dónde | Cómo llega el navegador a Reverb |
+|---|---|
+| Local | `ws://localhost:8080` (puerto publicado por Docker; se cambia con `REVERB_FORWARD_PORT`) |
+| Servidor | `wss://DOMAIN` por el 443: Caddy manda `/app/*` y `/apps/*` al contenedor `reverb` |
+
+El canal es privado: para escucharlo, el navegador pide la firma a `POST /api/v1/broadcasting/auth` con el token de la sesión, y la API solo la da al personal activo de ese negocio. Un cliente de la tienda u otro negocio reciben 403.
+
+El cliente web necesita la misma clave en su `.env` (`VITE_REVERB_APP_KEY`, `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, `VITE_REVERB_SCHEME`). Sin la clave, el tablero funciona igual pero solo se actualiza al recargar.
+
+Para revisarlo:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f reverb
 ```
 

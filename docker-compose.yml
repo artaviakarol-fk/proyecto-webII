@@ -1,4 +1,4 @@
-# Variables de la base que comparten la API, el worker de la cola y el scheduler.
+# Variables que comparten la API, el worker de la cola, el scheduler y Reverb.
 x-api-environment: &api-environment
   DB_CONNECTION: pgsql
   DB_HOST: db
@@ -9,22 +9,21 @@ x-api-environment: &api-environment
   DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en el archivo .env}
   DB_ADMIN_USERNAME: minisuper_owner
   DB_ADMIN_PASSWORD: ${DB_ADMIN_PASSWORD:?Define DB_ADMIN_PASSWORD en el archivo .env}
+  # Tablero en vivo: Laravel le pasa los eventos a Reverb por la red interna de Docker (http://reverb:8080).
+  BROADCAST_CONNECTION: reverb
+  REVERB_APP_ID: ${REVERB_APP_ID:-minisuper}
+  REVERB_APP_KEY: ${REVERB_APP_KEY:-clave-local}
+  REVERB_APP_SECRET: ${REVERB_APP_SECRET:-secreto-local}
+  REVERB_HOST: reverb
+  REVERB_PORT: 8080
+  REVERB_SCHEME: http
 
 services:
   api:
     build: ./api
     ports:
       - "${APP_PORT:-8000}:8000"
-    environment:
-      DB_CONNECTION: pgsql
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_DATABASE: minisuper
-      # La API se conecta con el rol sin privilegios; las migraciones, con el dueño del esquema.
-      DB_USERNAME: minisuper_app
-      DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en el archivo .env}
-      DB_ADMIN_USERNAME: minisuper_owner
-      DB_ADMIN_PASSWORD: ${DB_ADMIN_PASSWORD:?Define DB_ADMIN_PASSWORD en el archivo .env}
+    environment: *api-environment
     volumes:
       - ./api:/var/www/html
       # Las dependencias de PHP viven en un volumen de Docker y no en la carpeta de Windows:
@@ -66,6 +65,23 @@ services:
         condition: service_started
       db:
         condition: service_healthy
+
+  # Reverb: el servidor de websockets del tablero en vivo. El navegador se conecta a él por el puerto 8080
+  # (en producción, por el 443 a través de Caddy) y escucha el canal privado de su negocio.
+  reverb:
+    build: ./api
+    entrypoint: ["php", "artisan"]
+    command: ["reverb:start", "--host=0.0.0.0", "--port=8080"]
+    restart: unless-stopped
+    environment: *api-environment
+    ports:
+      - "${REVERB_FORWARD_PORT:-8080}:8080"
+    volumes:
+      - ./api:/var/www/html
+      - api_vendor:/var/www/html/vendor
+    depends_on:
+      api:
+        condition: service_started
 
   db:
     image: postgres:17

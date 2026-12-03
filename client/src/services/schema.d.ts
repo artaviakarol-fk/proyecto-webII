@@ -38,6 +38,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/broadcasting/auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign the permission to listen to a private channel
+         * @description The client of Reverb (Laravel Echo or pusher-js) calls it with the same token of the API, the `socket_id` of
+         *     its connection and the `channel_name`. The rule of the channel in routes/channels.php decides: the staff of the
+         *     negocio gets the signature, anybody else 403. The secret of Reverb signs it and never leaves the server.
+         */
+        post: operations["broadcasting.auth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/catalogo": {
         parameters: {
             query?: never;
@@ -400,6 +422,28 @@ export interface paths {
         };
         /** Report the status of the application and its database; always answers 200 */
         get: operations["health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reportes/tablero": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How the day stands, for the live board of the administration
+         * @description The board reads this when it opens and again when Reverb announces a change on the private channel
+         *     `negocio.{id}`: venta.cobrada, venta.anulada, stock.actualizado, fiado.actualizado, reserva.creada and
+         *     reserva.cancelada.
+         */
+        get: operations["reports.live-board"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1569,6 +1613,27 @@ export interface components {
             /** @description Unidades que quiere; si llegan menos, se le ofrecen las que haya. De 1 a 100, 1 si no se indica. */
             cantidad?: number;
         };
+        /** LiveBoardResource */
+        LiveBoardResource: {
+            fecha: string;
+            ventas_cobradas: number;
+            total_ventas: number;
+            reservas_activas: number;
+            fiado_pendiente: number;
+            ultimas_ventas: {
+                venta_id: string;
+                estado: string;
+                total: number;
+                metodo_pago: string;
+                cajero: string;
+                momento: string;
+            }[];
+            stock_bajo: {
+                producto_id: string;
+                nombre: string;
+                disponible: number;
+            }[];
+        };
         /** ManualPaymentRequest */
         ManualPaymentRequest: {
             /** @description Meses que se pagaron, de 1 a 12. Por defecto, 1. */
@@ -2188,6 +2253,18 @@ export interface components {
         };
     };
     responses: {
+        /** @description Unauthenticated */
+        AuthenticationException: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description Error overview. */
+                    message: string;
+                };
+            };
+        };
         /** @description Validation error */
         ValidationException: {
             headers: {
@@ -2201,18 +2278,6 @@ export interface components {
                     errors: {
                         [key: string]: string[];
                     };
-                };
-            };
-        };
-        /** @description Unauthenticated */
-        AuthenticationException: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": {
-                    /** @description Error overview. */
-                    message: string;
                 };
             };
         };
@@ -2296,6 +2361,45 @@ export interface operations {
             };
             /** @description El recurso no existe o pertenece a otro negocio. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "broadcasting.auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        auth: string;
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3487,6 +3591,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResource"];
+                };
+            };
+        };
+    };
+    "reports.live-board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `LiveBoardResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["LiveBoardResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };

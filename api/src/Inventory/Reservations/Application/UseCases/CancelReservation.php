@@ -9,6 +9,7 @@ use Src\Inventory\Reservations\Domain\Contracts\ReservationRepository;
 use Src\Inventory\Reservations\Domain\Exceptions\ReservationNotFoundException;
 use Src\Inventory\Reservations\Domain\ValueObjects\ReservationId;
 use Src\Shared\Domain\Contracts\CurrentUser;
+use Src\Shared\Domain\Contracts\LiveBoard;
 use Src\Shared\Domain\Contracts\NegocioContext;
 
 final readonly class CancelReservation
@@ -18,6 +19,7 @@ final readonly class CancelReservation
         private NegocioContext $context,
         private CurrentUser $user,
         private ReservationRepository $reservations,
+        private LiveBoard $board,
     ) {}
 
     /** Let go a reserva of the cliente of the request, so its units are free again; one of somebody else is missing. */
@@ -28,5 +30,7 @@ final readonly class CancelReservation
         if (! $cancelled) {
             throw ReservationNotFoundException::create();
         }
+
+        $this->board->publish($this->context->current(), 'reserva.cancelada', ['id' => $reservationId]);
     }
 }

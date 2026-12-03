@@ -101,6 +101,7 @@ async function salir() {
         <RouterLink v-if="session.can('caja')" class="nav-link" :to="{ name: 'fiado' }">Fiado</RouterLink>
         <RouterLink v-if="session.can('caja')" class="nav-link" :to="{ name: 'saldo' }">Saldo</RouterLink>
         <RouterLink v-if="session.can('inventario')" class="nav-link" :to="{ name: 'bodega' }">Bodega</RouterLink>
+        <RouterLink v-if="session.can('administrar')" class="nav-link" :to="{ name: 'tablero' }">Tablero</RouterLink>
         <RouterLink v-if="session.can('administrar')" class="nav-link" :to="{ name: 'pedidos' }">Pedidos</RouterLink>
         <RouterLink v-if="session.can('administrar')" class="nav-link" :to="{ name: 'cierre-diario' }">
           Cierre diario

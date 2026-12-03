@@ -36,6 +36,7 @@ import type {
   WaitlistEntry,
   SupplierOrder,
   Reminder,
+  LiveBoard,
 } from './types'
 
 interface One<T> { data: T }
@@ -82,6 +83,9 @@ export const dailyClosing = (fecha?: string) =>
   request<One<DailyClosing>>('GET', '/reportes/cierre-diario', { query: { fecha } }).then(
     (r) => r.data,
   )
+
+/** How the day stands right now: the live board loads it once and then listens to the channel of the negocio. */
+export const liveBoard = () => request<One<LiveBoard>>('GET', '/reportes/tablero').then((r) => r.data)
 
 export const draftSale = (texto: string) =>
   request<One<SaleDraft>>('POST', '/ventas/borrador-ia', { body: { texto } }).then((r) => r.data)
