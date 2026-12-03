@@ -17,8 +17,10 @@
     "gen:api": "openapi-typescript ../api/openapi/v1.json -o src/services/schema.d.ts"
   },
   "dependencies": {
+    "laravel-echo": "^2.6.3",
     "lottie-web": "^5.13.0",
     "pinia": "^4.0.3",
+    "pusher-js": "^8.6.0",
     "vue": "^3.5.42",
     "vue-router": "^5.3.1"
   },

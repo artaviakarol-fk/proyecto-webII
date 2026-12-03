@@ -5,6 +5,9 @@
 #   - La API y PostgreSQL ya no publican puertos: solo Caddy recibe tráfico, por el 80 y el 443.
 #   - Caddy sirve la API por HTTPS con un certificado automático de Let's Encrypt.
 #   - Modo producción (sin debug) y reinicio automático si el servidor se reinicia.
+#   - El worker de la cola (queue), el scheduler y Reverb corren con la misma configuración que la API.
+#   - Reverb no publica puertos: el navegador entra por wss://DOMAIN y Caddy le pasa el websocket.
+#   - Las claves de Reverb son obligatorias en el .env (en local tienen valores por defecto).
 # La guía completa está en docs/despliegue.md.
 
 services:
@@ -16,6 +19,36 @@ services:
       APP_DEBUG: "false"
       APP_URL: https://${DOMAIN:?Define DOMAIN en el archivo .env}
       LOG_LEVEL: info
+      REVERB_APP_KEY: ${REVERB_APP_KEY:?Define REVERB_APP_KEY en el archivo .env}
+      REVERB_APP_SECRET: ${REVERB_APP_SECRET:?Define REVERB_APP_SECRET en el archivo .env}
+
+  queue:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: https://${DOMAIN:?Define DOMAIN en el archivo .env}
+      LOG_LEVEL: info
+      REVERB_APP_KEY: ${REVERB_APP_KEY:?Define REVERB_APP_KEY en el archivo .env}
+      REVERB_APP_SECRET: ${REVERB_APP_SECRET:?Define REVERB_APP_SECRET en el archivo .env}
+
+  scheduler:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: https://${DOMAIN:?Define DOMAIN en el archivo .env}
+      LOG_LEVEL: info
+      REVERB_APP_KEY: ${REVERB_APP_KEY:?Define REVERB_APP_KEY en el archivo .env}
+      REVERB_APP_SECRET: ${REVERB_APP_SECRET:?Define REVERB_APP_SECRET en el archivo .env}
+
+  reverb:
+    ports: !reset []
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: https://${DOMAIN:?Define DOMAIN en el archivo .env}
+      LOG_LEVEL: info
+      REVERB_APP_KEY: ${REVERB_APP_KEY:?Define REVERB_APP_KEY en el archivo .env}
+      REVERB_APP_SECRET: ${REVERB_APP_SECRET:?Define REVERB_APP_SECRET en el archivo .env}
 
   db:
     restart: unless-stopped
@@ -35,6 +68,7 @@ services:
       - caddy_config:/config
     depends_on:
       - api
+      - reverb
 
 volumes:
   caddy_data:

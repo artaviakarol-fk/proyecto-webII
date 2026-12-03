@@ -13,6 +13,7 @@ use Src\Identity\Users\Domain\ValueObjects\Role;
 use Src\Identity\Users\Infrastructure\Persistence\Models\UserModel;
 use Src\Inventory\Products\Infrastructure\Persistence\Models\ProductModel;
 use Src\Negocios\Profile\Infrastructure\Persistence\Models\NegocioModel;
+use Src\Shared\Infrastructure\Broadcasting\MovimientoNegocio;
 use Tests\Support\RefreshDatabaseAsOwner;
 use Tests\Support\Shared\ScopesQueriesToNegocio;
 use Tests\TestCase;
@@ -54,7 +55,7 @@ final class LimiteFiadoTest extends TestCase
     /** A sale that fits goes on fiado: the sale is closed with that method and the customer owes its total. */
     public function test_sale_on_fiado_is_charged_to_the_customer(): void
     {
-        Event::fake([SaldoFiadoActualizado::class]);
+        Event::fake([SaldoFiadoActualizado::class, MovimientoNegocio::class]);
         $sale = $this->openSale(2);
 
         $this->postJson("/api/v1/ventas/{$sale}/fiado", ['cliente_id' => $this->maria->id])
@@ -95,7 +96,7 @@ final class LimiteFiadoTest extends TestCase
     /** If saldo + total passes the limit, the sale is refused with a clear message and nothing changes. */
     public function test_sale_above_the_limit_is_refused_with_a_clear_message(): void
     {
-        Event::fake([SaldoFiadoActualizado::class]);
+        Event::fake([SaldoFiadoActualizado::class, MovimientoNegocio::class]);
         $this->charge($this->openSale(2));
         $sale = $this->openSale(1);
 
@@ -205,7 +206,7 @@ final class LimiteFiadoTest extends TestCase
     /** Cancelling a sale on fiado gives the units back to the stock and the amount back to the customer. */
     public function test_cancelling_a_sale_on_fiado_lowers_the_debt(): void
     {
-        Event::fake([SaldoFiadoActualizado::class]);
+        Event::fake([SaldoFiadoActualizado::class, MovimientoNegocio::class]);
         $sale = $this->openSale(2);
         $this->charge($sale);
 

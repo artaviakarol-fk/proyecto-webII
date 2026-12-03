@@ -34,6 +34,9 @@ import type {
   TokenResult,
   TopUp,
   WaitlistEntry,
+  SupplierOrder,
+  Reminder,
+  LiveBoard,
 } from './types'
 
 interface One<T> { data: T }
@@ -80,6 +83,9 @@ export const dailyClosing = (fecha?: string) =>
   request<One<DailyClosing>>('GET', '/reportes/cierre-diario', { query: { fecha } }).then(
     (r) => r.data,
   )
+
+/** How the day stands right now: the live board loads it once and then listens to the channel of the negocio. */
+export const liveBoard = () => request<One<LiveBoard>>('GET', '/reportes/tablero').then((r) => r.data)
 
 export const draftSale = (texto: string) =>
   request<One<SaleDraft>>('POST', '/ventas/borrador-ia', { body: { texto } }).then((r) => r.data)
@@ -128,6 +134,20 @@ export const joinWaitlist = (productoId: string, cantidad: number) =>
   request<One<WaitlistEntry>>('POST', '/lista-espera', { body: { producto_id: productoId, cantidad } }).then((r) => r.data)
 
 export const leaveWaitlist = (entryId: string) => request<void>('DELETE', `/lista-espera/${entryId}`)
+
+export const listSupplierOrders = (todos = false) =>
+  request<Many<SupplierOrder>>('GET', '/pedidos-proveedor', { query: { todos: todos ? 1 : undefined } }).then((r) => r.data)
+
+export const scheduleSupplierOrder = (body: { proveedor: string; detalle: string | null; fecha_pedido: string; fecha_entrega: string }) =>
+  request<One<SupplierOrder>>('POST', '/pedidos-proveedor', { body }).then((r) => r.data)
+
+export const closeSupplierOrder = (orderId: string, how: 'recibido' | 'cancelar') =>
+  request<One<SupplierOrder>>('POST', `/pedidos-proveedor/${orderId}/${how}`).then((r) => r.data)
+
+export const listReminders = (noLeidos = false) =>
+  request<Many<Reminder>>('GET', '/recordatorios', { query: { no_leidos: noLeidos ? 1 : undefined } }).then((r) => r.data)
+
+export const markReminderRead = (reminderId: string) => request<void>('POST', `/recordatorios/${reminderId}/leido`)
 
 export const getPurchasePayment = (saleId: string) =>
   request<One<Payment>>('GET', `/compras/${saleId}/pago`).then((r) => r.data)

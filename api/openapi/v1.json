@@ -157,6 +157,56 @@
                 ]
             }
         },
+        "/broadcasting/auth": {
+            "post": {
+                "operationId": "broadcasting.auth",
+                "description": "The client of Reverb (Laravel Echo or pusher-js) calls it with the same token of the API, the `socket_id` of\nits connection and the `channel_name`. The rule of the channel in routes/channels.php decides: the staff of the\nnegocio gets the signature, anybody else 403. The secret of Reverb signs it and never leaves the server.",
+                "summary": "Sign the permission to listen to a private channel",
+                "tags": [
+                    "BroadcastingAuth"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "auth": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "auth"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/catalogo": {
             "get": {
                 "operationId": "inventory.catalog.index",
@@ -2009,6 +2059,59 @@
                     }
                 },
                 "security": []
+            }
+        },
+        "/reportes/tablero": {
+            "get": {
+                "operationId": "reports.live-board",
+                "description": "The board reads this when it opens and again when Reverb announces a change on the private channel\n`negocio.{id}`: venta.cobrada, venta.anulada, stock.actualizado, fiado.actualizado, reserva.creada and\nreserva.cancelada.",
+                "summary": "How the day stands, for the live board of the administration",
+                "tags": [
+                    "LiveBoard"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`LiveBoardResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/LiveBoardResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
             }
         },
         "/plataforma/negocios/{negocio}/pagos": {
@@ -5529,6 +5632,401 @@
                 "security": []
             }
         },
+        "/pedidos-proveedor": {
+            "get": {
+                "operationId": "inventory.supplier-orders.index",
+                "summary": "The scheduled orders, the next delivery first; `todos=1` adds the received and cancelled ones",
+                "tags": [
+                    "SupplierOrder"
+                ],
+                "parameters": [
+                    {
+                        "name": "todos",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `SupplierOrderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/SupplierOrderResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            },
+            "post": {
+                "operationId": "inventory.supplier-orders.store",
+                "description": "The system reminds the administration the day before and the same day, at 7 a. m., both for ordering and for\nthe delivery; each reminder is a job in the queue. The system never places the order itself.",
+                "summary": "Schedule an order to a supplier",
+                "tags": [
+                    "SupplierOrder"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ScheduleSupplierOrderRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`SupplierOrderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SupplierOrderResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            }
+        },
+        "/pedidos-proveedor/{pedido}/recibido": {
+            "post": {
+                "operationId": "inventory.supplier-orders.receive",
+                "summary": "The delivery arrived; the reminders that have not gone out are discarded",
+                "tags": [
+                    "SupplierOrder"
+                ],
+                "parameters": [
+                    {
+                        "name": "pedido",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`SupplierOrderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SupplierOrderResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "El recurso no existe o pertenece a otro negocio.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            }
+        },
+        "/pedidos-proveedor/{pedido}/cancelar": {
+            "post": {
+                "operationId": "inventory.supplier-orders.cancel",
+                "summary": "The order will not be placed; the reminders that have not gone out are discarded",
+                "tags": [
+                    "SupplierOrder"
+                ],
+                "parameters": [
+                    {
+                        "name": "pedido",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`SupplierOrderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SupplierOrderResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "El recurso no existe o pertenece a otro negocio.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            }
+        },
+        "/recordatorios": {
+            "get": {
+                "operationId": "inventory.supplier-orders.reminders.index",
+                "summary": "The reminders that went out, the newest first; `no_leidos=1` keeps only the new ones",
+                "tags": [
+                    "SupplierOrder"
+                ],
+                "parameters": [
+                    {
+                        "name": "no_leidos",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `ReminderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/ReminderResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            }
+        },
+        "/recordatorios/{recordatorio}/leido": {
+            "post": {
+                "operationId": "inventory.supplier-orders.reminders.read",
+                "summary": "Mark a reminder as read",
+                "tags": [
+                    "SupplierOrder"
+                ],
+                "parameters": [
+                    {
+                        "name": "recordatorio",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "El recurso no existe o pertenece a otro negocio.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            }
+        },
         "/plataforma/negocios": {
             "get": {
                 "operationId": "platform.negocios.index",
@@ -6967,6 +7465,92 @@
                 ],
                 "title": "JoinWaitlistRequest"
             },
+            "LiveBoardResource": {
+                "type": "object",
+                "properties": {
+                    "fecha": {
+                        "type": "string"
+                    },
+                    "ventas_cobradas": {
+                        "type": "integer"
+                    },
+                    "total_ventas": {
+                        "type": "number"
+                    },
+                    "reservas_activas": {
+                        "type": "integer"
+                    },
+                    "fiado_pendiente": {
+                        "type": "number"
+                    },
+                    "ultimas_ventas": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "venta_id": {
+                                    "type": "string"
+                                },
+                                "estado": {
+                                    "type": "string"
+                                },
+                                "total": {
+                                    "type": "number"
+                                },
+                                "metodo_pago": {
+                                    "type": "string"
+                                },
+                                "cajero": {
+                                    "type": "string"
+                                },
+                                "momento": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "venta_id",
+                                "estado",
+                                "total",
+                                "metodo_pago",
+                                "cajero",
+                                "momento"
+                            ]
+                        }
+                    },
+                    "stock_bajo": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "producto_id": {
+                                    "type": "string"
+                                },
+                                "nombre": {
+                                    "type": "string"
+                                },
+                                "disponible": {
+                                    "type": "integer"
+                                }
+                            },
+                            "required": [
+                                "producto_id",
+                                "nombre",
+                                "disponible"
+                            ]
+                        }
+                    }
+                },
+                "required": [
+                    "fecha",
+                    "ventas_cobradas",
+                    "total_ventas",
+                    "reservas_activas",
+                    "fiado_pendiente",
+                    "ultimas_ventas",
+                    "stock_bajo"
+                ],
+                "title": "LiveBoardResource"
+            },
             "ManualPaymentRequest": {
                 "type": "object",
                 "properties": {
@@ -7820,6 +8404,56 @@
                 ],
                 "title": "RegisterReceiptRequest"
             },
+            "ReminderResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "pedido_id": {
+                        "type": "string"
+                    },
+                    "proveedor": {
+                        "type": "string"
+                    },
+                    "detalle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "tipo": {
+                        "type": "string"
+                    },
+                    "anticipacion": {
+                        "type": "string"
+                    },
+                    "fecha": {
+                        "type": "string"
+                    },
+                    "enviado_en": {
+                        "type": "string"
+                    },
+                    "leido_en": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "pedido_id",
+                    "proveedor",
+                    "detalle",
+                    "tipo",
+                    "anticipacion",
+                    "fecha",
+                    "enviado_en",
+                    "leido_en"
+                ],
+                "title": "ReminderResource"
+            },
             "ReplaceOpeningHoursRequest": {
                 "type": "object",
                 "properties": {
@@ -8349,6 +8983,41 @@
                 ],
                 "title": "SaveStaffRoleRequest"
             },
+            "ScheduleSupplierOrderRequest": {
+                "type": "object",
+                "description": "An order to a supplier: who, what, the day to order and the day of the delivery.",
+                "properties": {
+                    "proveedor": {
+                        "type": "string",
+                        "description": "Proveedor, por ejemplo \"Dos Pinos\".",
+                        "maxLength": 120
+                    },
+                    "detalle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Qu\u00e9 se va a pedir (opcional).",
+                        "maxLength": 500
+                    },
+                    "fecha_pedido": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "D\u00eda en que hay que hacer el pedido (AAAA-MM-DD), de hoy en adelante."
+                    },
+                    "fecha_entrega": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "D\u00eda en que llega la entrega (AAAA-MM-DD), el mismo d\u00eda del pedido o despu\u00e9s."
+                    }
+                },
+                "required": [
+                    "proveedor",
+                    "fecha_pedido",
+                    "fecha_entrega"
+                ],
+                "title": "ScheduleSupplierOrderRequest"
+            },
             "SellOnFiadoRequest": {
                 "type": "object",
                 "description": "The customer an open sale is charged to.",
@@ -8584,6 +9253,69 @@
                     "pagos"
                 ],
                 "title": "SubscriptionResource"
+            },
+            "SupplierOrderResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "proveedor": {
+                        "type": "string"
+                    },
+                    "detalle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "fecha_pedido": {
+                        "type": "string"
+                    },
+                    "fecha_entrega": {
+                        "type": "string"
+                    },
+                    "estado": {
+                        "type": "string",
+                        "description": "programado, recibido o cancelado."
+                    },
+                    "recordatorios": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "tipo": {
+                                    "type": "string"
+                                },
+                                "anticipacion": {
+                                    "type": "string"
+                                },
+                                "programado_para": {
+                                    "type": "string"
+                                },
+                                "estado": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "tipo",
+                                "anticipacion",
+                                "programado_para",
+                                "estado"
+                            ]
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "proveedor",
+                    "detalle",
+                    "fecha_pedido",
+                    "fecha_entrega",
+                    "estado",
+                    "recordatorios"
+                ],
+                "title": "SupplierOrderResource"
             },
             "TenantResource": {
                 "type": "object",
@@ -8846,6 +9578,25 @@
             }
         },
         "responses": {
+            "AuthenticationException": {
+                "description": "Unauthenticated",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "message": {
+                                    "type": "string",
+                                    "description": "Error overview."
+                                }
+                            },
+                            "required": [
+                                "message"
+                            ]
+                        }
+                    }
+                }
+            },
             "ValidationException": {
                 "description": "Validation error",
                 "content": {
@@ -8871,25 +9622,6 @@
                             "required": [
                                 "message",
                                 "errors"
-                            ]
-                        }
-                    }
-                }
-            },
-            "AuthenticationException": {
-                "description": "Unauthenticated",
-                "content": {
-                    "application/json": {
-                        "schema": {
-                            "type": "object",
-                            "properties": {
-                                "message": {
-                                    "type": "string",
-                                    "description": "Error overview."
-                                }
-                            },
-                            "required": [
-                                "message"
                             ]
                         }
                     }

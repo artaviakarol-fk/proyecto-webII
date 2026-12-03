@@ -115,6 +115,18 @@ const router = createRouter({
       meta: { ability: 'inventario' },
     },
     {
+      path: '/pedidos',
+      name: 'pedidos',
+      component: () => import('@/views/PedidosView.vue'),
+      meta: { ability: 'administrar' },
+    },
+    {
+      path: '/tablero',
+      name: 'tablero',
+      component: () => import('@/views/TableroView.vue'),
+      meta: { ability: 'administrar' },
+    },
+    {
       path: '/cierre-diario',
       name: 'cierre-diario',
       component: () => import('@/views/CierreDiarioView.vue'),

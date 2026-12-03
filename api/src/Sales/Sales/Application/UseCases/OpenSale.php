@@ -10,6 +10,7 @@ use Src\Sales\Sales\Domain\Contracts\SaleRepository;
 use Src\Sales\Sales\Domain\Entities\Sale;
 use Src\Sales\Sales\Domain\ValueObjects\BuyerIdNumber;
 use Src\Shared\Domain\Contracts\CurrentUser;
+use Src\Shared\Domain\Contracts\LiveBoard;
 use Src\Shared\Domain\Contracts\NegocioContext;
 use Src\Shared\Domain\Contracts\TransactionRunner;
 
@@ -23,6 +24,7 @@ final readonly class OpenSale
         private SaleRepository $sales,
         private PriceSaleLines $priceLines,
         private GetSale $getSale,
+        private LiveBoard $board,
     ) {}
 
     /**
@@ -38,6 +40,7 @@ final readonly class OpenSale
         $sale = $this->transaction->run(function () use ($lines, $buyerIdNumber, $negocioId): Sale {
             $sale = Sale::open($this->sales->nextId(), $negocioId, $this->user->id(), $this->priceLines->execute($lines, $negocioId), $this->buyer($buyerIdNumber));
             $this->sales->save($sale);
+            $this->board->publish($negocioId, 'stock.actualizado', ['producto_ids' => $sale->productIds()]);
 
             return $sale;
         });

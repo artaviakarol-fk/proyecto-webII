@@ -9,8 +9,10 @@ use Illuminate\Support\ServiceProvider;
 use Src\Shared\Domain\Contracts\CurrentUser;
 use Src\Shared\Domain\Contracts\DatabaseStatusChecker;
 use Src\Shared\Domain\Contracts\ImageStorage;
+use Src\Shared\Domain\Contracts\LiveBoard;
 use Src\Shared\Domain\Contracts\NegocioContext;
 use Src\Shared\Domain\Contracts\TransactionRunner;
+use Src\Shared\Infrastructure\Broadcasting\ReverbLiveBoard;
 use Src\Shared\Infrastructure\OpenApi\ProblemResponsesTransformer;
 use Src\Shared\Infrastructure\OpenApi\RelativeServerTransformer;
 use Src\Shared\Infrastructure\OpenApi\RequiredAbilitiesTransformer;
@@ -33,11 +35,16 @@ final class SharedServiceProvider extends ServiceProvider
         ImageStorage::class => DiskImageStorage::class,
         CurrentUser::class => AuthenticatedCurrentUser::class,
         TransactionRunner::class => DatabaseTransactionRunner::class,
+        LiveBoard::class => ReverbLiveBoard::class,
     ];
 
-    /** Adjust the generated API contract. */
+    /** Load the rules of the private channels and adjust the generated API contract. */
     public function boot(): void
     {
+        // Las reglas de los canales privados de Reverb. La ruta que firma el permiso es POST /api/v1/broadcasting/auth,
+        // con el token de Sanctum, y está en Http/routes.php para que quede en la documentación.
+        require base_path('routes/channels.php');
+
         Scramble::configure()
             ->withOperationTransformers([
                 RequiredAbilitiesTransformer::class,

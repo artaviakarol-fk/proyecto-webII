@@ -10,6 +10,7 @@ use Src\Sales\Sales\Application\DTOs\SaleDetails;
 use Src\Sales\Sales\Domain\Contracts\SaleRepository;
 use Src\Sales\Sales\Domain\Exceptions\SaleNotFoundException;
 use Src\Sales\Sales\Domain\ValueObjects\SaleId;
+use Src\Shared\Domain\Contracts\LiveBoard;
 use Src\Shared\Domain\Contracts\NegocioContext;
 use Src\Shared\Domain\Contracts\TransactionRunner;
 
@@ -23,6 +24,7 @@ final readonly class CancelSale
         private FiadoCharges $fiado,
         private PrepaidCharges $prepaid,
         private GetSale $getSale,
+        private LiveBoard $board,
     ) {}
 
     /**
@@ -39,6 +41,8 @@ final readonly class CancelSale
             $wasPaidWithBalance = $sale->isPaidWithBalance();
             $sale->cancel();
             $this->sales->save($sale);
+            $this->board->publish($negocioId, 'venta.anulada', ['venta_id' => $sale->id->value, 'total' => (float) $sale->total()->toDecimal()]);
+            $this->board->publish($negocioId, 'stock.actualizado', ['producto_ids' => $sale->productIds()]);
 
             if ($wasOnFiado) {
                 $this->fiado->reverse($sale->id);

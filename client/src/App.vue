@@ -5,6 +5,7 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import AccessibilityMenu from '@/components/AccessibilityMenu.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
 import CartIcon from '@/components/CartIcon.vue'
+import ReminderBell from '@/components/ReminderBell.vue'
 import ReservationsDrawer from '@/components/ReservationsDrawer.vue'
 import { useReservationsStore } from '@/stores/reservations'
 import { useSessionStore } from '@/stores/session'
@@ -100,6 +101,8 @@ async function salir() {
         <RouterLink v-if="session.can('caja')" class="nav-link" :to="{ name: 'fiado' }">Fiado</RouterLink>
         <RouterLink v-if="session.can('caja')" class="nav-link" :to="{ name: 'saldo' }">Saldo</RouterLink>
         <RouterLink v-if="session.can('inventario')" class="nav-link" :to="{ name: 'bodega' }">Bodega</RouterLink>
+        <RouterLink v-if="session.can('administrar')" class="nav-link" :to="{ name: 'tablero' }">Tablero</RouterLink>
+        <RouterLink v-if="session.can('administrar')" class="nav-link" :to="{ name: 'pedidos' }">Pedidos</RouterLink>
         <RouterLink v-if="session.can('administrar')" class="nav-link" :to="{ name: 'cierre-diario' }">
           Cierre diario
         </RouterLink>
@@ -107,6 +110,7 @@ async function salir() {
         <RouterLink v-if="session.can('administrar')" class="nav-link" :to="{ name: 'plan' }">Plan</RouterLink>
       </nav>
       <div class="hright">
+        <ReminderBell v-if="session.can('administrar')" />
         <button
           v-if="session.can('comprar')"
           class="cartbtn"
