@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Providers\AppServiceProvider;
 use Src\Billing\Payments\Infrastructure\PaymentsServiceProvider;
 use Src\Credit\Customers\Infrastructure\CustomersServiceProvider;
+use Src\Credit\Prepaid\Infrastructure\PrepaidServiceProvider;
 use Src\Identity\StaffRoles\Infrastructure\StaffRolesServiceProvider;
 use Src\Identity\Users\Infrastructure\UsersServiceProvider;
 use Src\Inventory\Expirations\Infrastructure\ExpirationsServiceProvider;
@@ -38,6 +39,7 @@ return [
     ReportsServiceProvider::class,
     PaymentsServiceProvider::class,
     CustomersServiceProvider::class,
+    PrepaidServiceProvider::class,
     SaleDraftsServiceProvider::class,
     PurchasesServiceProvider::class,
     TenantsServiceProvider::class,

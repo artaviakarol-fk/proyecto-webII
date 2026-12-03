@@ -8,7 +8,7 @@ namespace Src\Sales\Reports\Application\DTOs;
 final readonly class DailyClosing
 {
     /** Ways of paying that always appear in the closing, even when they brought nothing that day. */
-    public const array METHODS = ['efectivo', 'tarjeta', 'sinpe_movil', 'fiado'];
+    public const array METHODS = ['efectivo', 'tarjeta', 'sinpe_movil', 'fiado', 'saldo'];
 
     /**
      * The totals are colones with two decimals, written as the database does.

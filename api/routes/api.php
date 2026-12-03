@@ -19,5 +19,6 @@ require base_path('src/Sales/Purchases/Infrastructure/Http/routes.php');
 require base_path('src/Sales/Reports/Infrastructure/Http/routes.php');
 require base_path('src/Billing/Payments/Infrastructure/Http/routes.php');
 require base_path('src/Credit/Customers/Infrastructure/Http/routes.php');
+require base_path('src/Credit/Prepaid/Infrastructure/Http/routes.php');
 require base_path('src/Platform/Tenants/Infrastructure/Http/routes.php');
 require base_path('src/Platform/Subscriptions/Infrastructure/Http/routes.php');

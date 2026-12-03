@@ -13,7 +13,7 @@ final readonly class DailyClosingController
     /**
      * Show the income of a day by way of paying.
      *
-     * Only the administration sees it. It adds the paid sales of the day (efectivo, tarjeta, sinpe_movil and fiado) and
+     * Only the administration sees it. It adds the paid sales of the day (efectivo, tarjeta, sinpe_movil, fiado and saldo) and
      * counts them; it has no cash count and no missing or extra money.
      */
     public function __invoke(DailyClosingRequest $request, GetDailyClosing $getDailyClosing): DailyClosingResource

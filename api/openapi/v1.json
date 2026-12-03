@@ -1487,7 +1487,7 @@
         "/reportes/cierre-diario": {
             "get": {
                 "operationId": "reports.daily-closing",
-                "description": "Only the administration sees it. It adds the paid sales of the day (efectivo, tarjeta, sinpe_movil and fiado) and\ncounts them; it has no cash count and no missing or extra money.",
+                "description": "Only the administration sees it. It adds the paid sales of the day (efectivo, tarjeta, sinpe_movil, fiado and saldo) and\ncounts them; it has no cash count and no missing or extra money.",
                 "summary": "Show the income of a day by way of paying",
                 "tags": [
                     "DailyClosing"
@@ -2489,6 +2489,125 @@
                 "security": []
             }
         },
+        "/saldo-prepago/recargas": {
+            "post": {
+                "operationId": "credit.prepaid.top-ups.store",
+                "description": "The cliente pays at the register and the cashier loads the amount, finding the cliente by the email of its\naccount. An email that is not an active cliente of the negocio answers 404.",
+                "summary": "Load cash into the prepaid balance of a cliente",
+                "tags": [
+                    "Prepaid"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TopUpRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`TopUpResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TopUpResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar",
+                    "caja"
+                ]
+            }
+        },
+        "/saldo-prepago": {
+            "get": {
+                "operationId": "credit.prepaid.show",
+                "summary": "The prepaid balance of the cliente of the token and its latest 20 movements",
+                "tags": [
+                    "Prepaid"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`PrepaidStatementResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PrepaidStatementResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "comprar"
+                ]
+            }
+        },
         "/productos": {
             "get": {
                 "operationId": "inventory.products.index",
@@ -3381,6 +3500,71 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/components/schemas/PaymentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "comprar"
+                ]
+            }
+        },
+        "/compras/saldo": {
+            "post": {
+                "operationId": "sales.purchases.balance.store",
+                "description": "The reservas become a sale that is paid on the spot with the balance, all or nothing: if the balance does not\ncover the total it answers 409 and the reservas stay active, so the cliente can pay with ONVO or PayPal instead.\nTwo purchases of the same cliente at the same time never leave the balance below zero.",
+                "summary": "Buy what the cliente reserved and pay it with its prepaid balance",
+                "tags": [
+                    "Purchase"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PurchaseWithBalanceRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`PrepaidPurchaseResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PrepaidPurchaseResource"
                                         }
                                     },
                                     "required": [
@@ -6289,13 +6473,17 @@
                             },
                             "fiado": {
                                 "type": "number"
+                            },
+                            "saldo": {
+                                "type": "number"
                             }
                         },
                         "required": [
                             "efectivo",
                             "tarjeta",
                             "sinpe_movil",
-                            "fiado"
+                            "fiado",
+                            "saldo"
                         ]
                     },
                     "total": {
@@ -6868,6 +7056,53 @@
                 ],
                 "title": "Permission"
             },
+            "PrepaidPurchaseResource": {
+                "type": "object",
+                "properties": {
+                    "venta_id": {
+                        "type": "string"
+                    },
+                    "estado": {
+                        "type": "string",
+                        "const": "cobrada"
+                    },
+                    "metodo_pago": {
+                        "type": "string",
+                        "const": "saldo"
+                    },
+                    "total": {
+                        "type": "number"
+                    },
+                    "saldo_restante": {
+                        "type": "number"
+                    }
+                },
+                "required": [
+                    "venta_id",
+                    "estado",
+                    "metodo_pago",
+                    "total",
+                    "saldo_restante"
+                ],
+                "title": "PrepaidPurchaseResource"
+            },
+            "PrepaidStatementResource": {
+                "type": "object",
+                "properties": {
+                    "saldo": {
+                        "type": "number"
+                    },
+                    "movimientos": {
+                        "type": "array",
+                        "items": {}
+                    }
+                },
+                "required": [
+                    "saldo",
+                    "movimientos"
+                ],
+                "title": "PrepaidStatementResource"
+            },
             "Problema": {
                 "type": "object",
                 "description": "Documento de problema (RFC 9457, `application/problem+json`).",
@@ -7058,6 +7293,22 @@
                     "pasarela"
                 ],
                 "title": "PurchaseRequest"
+            },
+            "PurchaseWithBalanceRequest": {
+                "type": "object",
+                "description": "A purchase paid with the prepaid balance needs nothing else, except the id number of the buyer for liquor.",
+                "properties": {
+                    "cedula_comprador": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "C\u00e9dula de quien compra; obligatoria si lo reservado incluye licor.",
+                        "pattern": "^[0-9\\s-]+$",
+                        "maxLength": 20
+                    }
+                },
+                "title": "PurchaseWithBalanceRequest"
             },
             "ReceiptResource": {
                 "type": "object",
@@ -8185,6 +8436,77 @@
                     "debe_cambiar_contrasena"
                 ],
                 "title": "TokenResource"
+            },
+            "TopUpRequest": {
+                "type": "object",
+                "description": "A recarga: the email of the cliente and the amount it paid in cash.",
+                "properties": {
+                    "correo": {
+                        "type": "string",
+                        "format": "email",
+                        "description": "Correo de la cuenta del cliente que recarga.",
+                        "maxLength": 255
+                    },
+                    "monto": {
+                        "type": "number",
+                        "description": "Monto en colones que el cliente entreg\u00f3 en efectivo; de \u20a1100 a \u20a1500 000 por recarga.",
+                        "minimum": 100,
+                        "maximum": 500000
+                    }
+                },
+                "required": [
+                    "correo",
+                    "monto"
+                ],
+                "title": "TopUpRequest"
+            },
+            "TopUpResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "cliente": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "nombre": {
+                                "type": "string"
+                            },
+                            "correo": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "nombre",
+                            "correo"
+                        ]
+                    },
+                    "monto": {
+                        "type": "number"
+                    },
+                    "saldo_anterior": {
+                        "type": "number"
+                    },
+                    "saldo": {
+                        "type": "number"
+                    },
+                    "fecha": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "cliente",
+                    "monto",
+                    "saldo_anterior",
+                    "saldo",
+                    "fecha"
+                ],
+                "title": "TopUpResource"
             },
             "UpdateTenantRequest": {
                 "type": "object",
