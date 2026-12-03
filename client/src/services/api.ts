@@ -37,6 +37,7 @@ import type {
   SupplierOrder,
   Reminder,
   LiveBoard,
+  CalendarLink,
 } from './types'
 
 interface One<T> { data: T }
@@ -143,6 +144,16 @@ export const scheduleSupplierOrder = (body: { proveedor: string; detalle: string
 
 export const closeSupplierOrder = (orderId: string, how: 'recibido' | 'cancelar') =>
   request<One<SupplierOrder>>('POST', `/pedidos-proveedor/${orderId}/${how}`).then((r) => r.data)
+
+/** The Google Calendar of the negocio and the account of the system it must be shared with. */
+export const getCalendarLink = () =>
+  request<One<CalendarLink>>('GET', '/pedidos-proveedor/calendario').then((r) => r.data)
+
+/** Connects the calendar; the API checks with Google that it is shared before saving it. */
+export const linkCalendar = (calendarioId: string) =>
+  request<One<CalendarLink>>('PUT', '/pedidos-proveedor/calendario', { body: { calendario_id: calendarioId } }).then((r) => r.data)
+
+export const unlinkCalendar = () => request<void>('DELETE', '/pedidos-proveedor/calendario')
 
 export const listReminders = (noLeidos = false) =>
   request<Many<Reminder>>('GET', '/recordatorios', { query: { no_leidos: noLeidos ? 1 : undefined } }).then((r) => r.data)

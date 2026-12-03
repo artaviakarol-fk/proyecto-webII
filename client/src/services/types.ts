@@ -62,6 +62,8 @@ export type PrepaidPurchase = Schemas['PrepaidPurchaseResource']
 export type WaitlistEntry = Schemas['WaitlistEntryResource']
 export type SupplierOrder = Schemas['SupplierOrderResource']
 export type Reminder = Schemas['ReminderResource']
+/** The Google Calendar of the negocio for its orders to suppliers (GET /pedidos-proveedor/calendario). */
+export type CalendarLink = Schemas['CalendarLinkResource']
 /** How the day stands for the live board (GET /reportes/tablero). */
 export type LiveBoard = Schemas['LiveBoardResource']
 export type RegisterClienteRequest = Schemas['RegisterClienteRequest']

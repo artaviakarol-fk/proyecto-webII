@@ -13,17 +13,21 @@ const api = vi.hoisted(() => ({
   closeSupplierOrder: vi.fn<AnyFn>(),
   listReminders: vi.fn<AnyFn>(),
   markReminderRead: vi.fn<AnyFn>(),
+  getCalendarLink: vi.fn<AnyFn>(),
+  linkCalendar: vi.fn<AnyFn>(),
+  unlinkCalendar: vi.fn<AnyFn>(),
 }))
 vi.mock('@/services/api', () => api)
 
 const order = {
   id: 'o1', proveedor: 'Dos Pinos', detalle: 'Leche y queso', fecha_pedido: '2026-12-09', fecha_entrega: '2026-12-11',
-  estado: 'programado', recordatorios: [{}, {}, {}, {}],
+  estado: 'programado', recordatorios: [{}, {}, {}, {}], calendario: 'sin_calendario',
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
   api.listSupplierOrders.mockResolvedValue([order])
+  api.getCalendarLink.mockResolvedValue({ calendario_id: null, cuenta_servicio: null, disponible: false })
 })
 
 describe('PedidosView', () => {

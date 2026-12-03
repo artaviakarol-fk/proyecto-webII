@@ -60,6 +60,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pedidos-proveedor/calendario": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Google Calendar of the negocio and the account of the system it must be shared with */
+        get: operations["inventory.supplier-orders.calendar.show"];
+        /**
+         * Connect the Google Calendar of the negocio
+         * @description First the calendar is shared with `cuenta_servicio` with the permission "Hacer cambios en los eventos"; Google is
+         *     asked before saving, so a calendar that is not shared gets a 422. The open orders go to the queue and show up in
+         *     the calendar a moment later.
+         */
+        put: operations["inventory.supplier-orders.calendar.update"];
+        post?: never;
+        /** Disconnect the calendar. The events already written stay in Google; the system stops writing there */
+        delete: operations["inventory.supplier-orders.calendar.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/catalogo": {
         parameters: {
             query?: never;
@@ -1397,6 +1421,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CalendarLinkResource */
+        CalendarLinkResource: {
+            calendario_id: string | null;
+            cuenta_servicio: string | null;
+            disponible: boolean;
+        };
         /** CatalogProductResource */
         CatalogProductResource: {
             id: string;
@@ -1612,6 +1642,14 @@ export interface components {
             producto_id: string;
             /** @description Unidades que quiere; si llegan menos, se le ofrecen las que haya. De 1 a 100, 1 si no se indica. */
             cantidad?: number;
+        };
+        /**
+         * LinkCalendarRequest
+         * @description The Google Calendar to connect: its "ID del calendario", from "Integrar el calendario" in its settings.
+         */
+        LinkCalendarRequest: {
+            /** @description Por ejemplo f92635...@group.calendar.google.com, o el correo de Gmail para el calendario principal. */
+            calendario_id: string;
         };
         /** LiveBoardResource */
         LiveBoardResource: {
@@ -2168,6 +2206,8 @@ export interface components {
                 programado_para: string;
                 estado: string;
             }[];
+            /** @description sin_calendario, pendiente (espera la cola), sincronizado o fallido: cómo va en el Google Calendar del negocio. */
+            calendario: string;
         };
         /** TenantResource */
         TenantResource: {
@@ -2388,6 +2428,127 @@ export interface operations {
                         auth: string;
                     };
                 };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.supplier-orders.calendar.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `CalendarLinkResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CalendarLinkResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.supplier-orders.calendar.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkCalendarRequest"];
+            };
+        };
+        responses: {
+            /** @description `CalendarLinkResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CalendarLinkResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "inventory.supplier-orders.calendar.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No autenticado: falta el token o no es válido. */
             401: {

@@ -207,6 +207,157 @@
                 }
             }
         },
+        "/pedidos-proveedor/calendario": {
+            "get": {
+                "operationId": "inventory.supplier-orders.calendar.show",
+                "summary": "The Google Calendar of the negocio and the account of the system it must be shared with",
+                "tags": [
+                    "CalendarLink"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`CalendarLinkResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CalendarLinkResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            },
+            "put": {
+                "operationId": "inventory.supplier-orders.calendar.update",
+                "description": "First the calendar is shared with `cuenta_servicio` with the permission \"Hacer cambios en los eventos\"; Google is\nasked before saving, so a calendar that is not shared gets a 422. The open orders go to the queue and show up in\nthe calendar a moment later.",
+                "summary": "Connect the Google Calendar of the negocio",
+                "tags": [
+                    "CalendarLink"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LinkCalendarRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`CalendarLinkResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CalendarLinkResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            },
+            "delete": {
+                "operationId": "inventory.supplier-orders.calendar.destroy",
+                "summary": "Disconnect the calendar. The events already written stay in Google; the system stops writing there",
+                "tags": [
+                    "CalendarLink"
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            }
+        },
         "/catalogo": {
             "get": {
                 "operationId": "inventory.catalog.index",
@@ -6743,6 +6894,32 @@
             }
         },
         "schemas": {
+            "CalendarLinkResource": {
+                "type": "object",
+                "properties": {
+                    "calendario_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "cuenta_servicio": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "disponible": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "calendario_id",
+                    "cuenta_servicio",
+                    "disponible"
+                ],
+                "title": "CalendarLinkResource"
+            },
             "CatalogProductResource": {
                 "type": "object",
                 "properties": {
@@ -7464,6 +7641,21 @@
                     "producto_id"
                 ],
                 "title": "JoinWaitlistRequest"
+            },
+            "LinkCalendarRequest": {
+                "type": "object",
+                "description": "The Google Calendar to connect: its \"ID del calendario\", from \"Integrar el calendario\" in its settings.",
+                "properties": {
+                    "calendario_id": {
+                        "type": "string",
+                        "description": "Por ejemplo f92635...@group.calendar.google.com, o el correo de Gmail para el calendario principal.",
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "calendario_id"
+                ],
+                "title": "LinkCalendarRequest"
             },
             "LiveBoardResource": {
                 "type": "object",
@@ -9304,6 +9496,10 @@
                                 "estado"
                             ]
                         }
+                    },
+                    "calendario": {
+                        "type": "string",
+                        "description": "sin_calendario, pendiente (espera la cola), sincronizado o fallido: c\u00f3mo va en el Google Calendar del negocio."
                     }
                 },
                 "required": [
@@ -9313,7 +9509,8 @@
                     "fecha_pedido",
                     "fecha_entrega",
                     "estado",
-                    "recordatorios"
+                    "recordatorios",
+                    "calendario"
                 ],
                 "title": "SupplierOrderResource"
             },

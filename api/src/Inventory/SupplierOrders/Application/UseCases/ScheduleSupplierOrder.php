@@ -20,7 +20,7 @@ use Src\Shared\Domain\Exceptions\InvalidValueException;
 /** US-403: the administration schedules an order to a supplier and its reminders go to the queue. */
 final readonly class ScheduleSupplierOrder
 {
-    /** Receive the ports of the negocio, the account, the transaction, the orders, the queue and the reader. */
+    /** Receive the ports of the negocio, the account, the transaction, the orders, the queue, the reader and the calendar. */
     public function __construct(
         private NegocioContext $context,
         private CurrentUser $user,
@@ -28,11 +28,13 @@ final readonly class ScheduleSupplierOrder
         private SupplierOrderRepository $orders,
         private ReminderQueue $queue,
         private SupplierOrderReader $reader,
+        private RequestCalendarSync $calendar,
     ) {}
 
     /**
      * Store the order and one reminder for each moment still to come (the day before and the same day, for ordering
-     * and for the delivery), each one queued for its moment. All or nothing: a failure leaves no order and no job.
+     * and for the delivery), each one queued for its moment, and its sync with the Google Calendar of the negocio, if it
+     * connected one. All or nothing: a failure leaves no order and no job.
      */
     public function execute(string $supplier, ?string $detail, string $orderDate, string $deliveryDate, DateTimeImmutable $now): SupplierOrderDetails
     {
@@ -56,6 +58,8 @@ final readonly class ScheduleSupplierOrder
                 $id = $this->orders->addReminder($order, $reminder['type'], $reminder['notice'], $reminder['at']);
                 $this->queue->deliverAt($order->negocioId, $id, $reminder['at']);
             }
+
+            $this->calendar->execute($order->negocioId, $order->id->value, $now);
         });
 
         return $this->reader->order($negocioId, $order->id->value) ?? throw SupplierOrderNotFoundException::create();

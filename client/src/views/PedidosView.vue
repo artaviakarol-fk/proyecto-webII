@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 
+import CalendarLink from '@/components/CalendarLink.vue'
 import StateBox from '@/components/StateBox.vue'
 import { useAsync } from '@/composables/useAsync'
 import { closeSupplierOrder, listSupplierOrders, scheduleSupplierOrder } from '@/services/api'
@@ -16,6 +17,13 @@ const busy = ref(false)
 const message = ref<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
 const statusLabel: Record<string, string> = { programado: 'Programado', recibido: 'Recibido', cancelado: 'Cancelado' }
+
+// How each order goes in the Google Calendar of the negocio; nothing is shown when there is no calendar.
+const calendarLabel: Record<string, { text: string; title: string; kind: string }> = {
+  pendiente: { text: 'Enviando…', title: 'Se está escribiendo en Google Calendar', kind: 'wait' },
+  sincronizado: { text: '✓ En el calendario', title: 'Está en Google Calendar', kind: 'ok' },
+  fallido: { text: 'No llegó', title: 'Google Calendar no respondió; lo volvemos a intentar cada hora', kind: 'bad' },
+}
 
 /** Writes a day as "mié 9 dic". */
 function day(date: string): string {
@@ -75,10 +83,12 @@ onMounted(orders.run)
         <label>Fecha del pedido <input v-model="form.fecha_pedido" type="date" :min="today" required /></label>
         <label>Fecha de entrega <input v-model="form.fecha_entrega" type="date" :min="form.fecha_pedido" required /></label>
       </div>
-      <p class="muted">Le recordamos el día antes y el mismo día, a las 7:00 a. m., en la campanita de arriba.</p>
+      <p class="muted">Le recordamos el día antes y el mismo día, a las 7:00 a. m., en la campanita de arriba, y si conectó su Google Calendar también aparece ahí.</p>
       <p v-if="message" :class="message.kind === 'ok' ? 'ok' : 'error-text'" role="status">{{ message.text }}</p>
       <button class="primary" type="submit" :disabled="busy">{{ busy ? 'Guardando…' : 'Agendar pedido' }}</button>
     </form>
+
+    <CalendarLink @linked="orders.run" />
 
     <section class="card">
       <div class="head">
@@ -94,7 +104,7 @@ onMounted(orders.run)
       >
         <table>
           <thead>
-            <tr><th>Proveedor</th><th>Pedir</th><th>Llega</th><th>Estado</th><th></th></tr>
+            <tr><th>Proveedor</th><th>Pedir</th><th>Llega</th><th>Estado</th><th>Calendario</th><th></th></tr>
           </thead>
           <tbody>
             <tr v-for="o in orders.data.value ?? []" :key="o.id">
@@ -108,6 +118,11 @@ onMounted(orders.run)
                 <span v-if="o.fecha_entrega === today && o.estado === 'programado'" class="chip">hoy</span>
               </td>
               <td>{{ statusLabel[o.estado] ?? o.estado }}</td>
+              <td>
+                <span v-if="calendarLabel[o.calendario]" class="cal" :class="calendarLabel[o.calendario]?.kind" :title="calendarLabel[o.calendario]?.title">
+                  {{ calendarLabel[o.calendario]?.text }}
+                </span>
+              </td>
               <td class="actions">
                 <template v-if="o.estado === 'programado'">
                   <button type="button" class="sm" :disabled="busy" @click="close(o.id, 'recibido')">Recibido</button>
@@ -134,5 +149,9 @@ th, td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var
 .actions { display: flex; gap: 0.4rem; }
 .chip { margin-left: 0.3rem; padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--verde-suave); color: var(--verde-oscuro); font-size: 0.75rem; }
 .ok { color: var(--verde-medio); font-weight: 600; }
+.cal { font-size: 0.8rem; white-space: nowrap; }
+.cal.ok { color: var(--verde-medio); }
+.cal.wait { color: var(--muted, #777); }
+.cal.bad { color: #c0392b; font-weight: 600; }
 @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
 </style>

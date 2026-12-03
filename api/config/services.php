@@ -64,6 +64,15 @@ return [
         'lock_store' => env('GEMINI_LOCK_STORE', 'file'),
     ],
 
+    // Extra #36: los pedidos a proveedores en el Google Calendar del negocio, con una cuenta de servicio de Google.
+    'google_calendar' => [
+        // Llave JSON de la cuenta de servicio. Nunca se sube al repositorio: storage/app está en .gitignore.
+        'credentials' => env('GOOGLE_CALENDAR_CREDENTIALS', storage_path('app/google/calendario.json')),
+        'base_url' => env('GOOGLE_CALENDAR_BASE_URL', 'https://www.googleapis.com/calendar/v3'),
+        // Cache del token de acceso. No puede ser la base de datos: cada petición y cada job corren en una transacción.
+        'cache_store' => env('GOOGLE_CALENDAR_CACHE_STORE', 'file'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
