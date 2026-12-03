@@ -22,7 +22,7 @@ final class DailyClosingResource extends JsonResource
     /**
      * Expose the closing; the totals are colones with two decimals.
      *
-     * @return array{fecha: string, cantidad_ventas: int, totales: array{efectivo: float, tarjeta: float, sinpe_movil: float, fiado: float, saldo: float}, total: float}
+     * @return array{fecha: string, cantidad_ventas: int, totales: array{efectivo: float, tarjeta: float, sinpe_movil: float, fiado: float, saldo: float}, total: float, recargas_saldo: array{cantidad: int, total: float}}
      */
     public function toArray(Request $request): array
     {
@@ -37,6 +37,10 @@ final class DailyClosingResource extends JsonResource
                 'saldo' => (float) ($this->closing->totals['saldo'] ?? 0),
             ],
             'total' => (float) $this->closing->total,
+            'recargas_saldo' => [
+                'cantidad' => $this->closing->topUpsCount,
+                'total' => (float) $this->closing->topUpsTotal,
+            ],
         ];
     }
 }

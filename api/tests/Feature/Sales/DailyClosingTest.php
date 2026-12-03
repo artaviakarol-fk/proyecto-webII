@@ -124,7 +124,7 @@ final class DailyClosingTest extends TestCase
             ->assertJsonPath('data.cantidad_ventas', 0)
             ->assertJsonPath('data.total', 0);
 
-        $this->assertSame(['fecha', 'cantidad_ventas', 'totales', 'total'], array_keys($response->json('data')));
+        $this->assertSame(['fecha', 'cantidad_ventas', 'totales', 'total', 'recargas_saldo'], array_keys($response->json('data')));
         $this->assertSame(['efectivo', 'tarjeta', 'sinpe_movil', 'fiado', 'saldo'], array_keys($response->json('data.totales')));
     }
 

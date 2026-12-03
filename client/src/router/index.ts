@@ -103,6 +103,12 @@ const router = createRouter({
       meta: { ability: 'caja' },
     },
     {
+      path: '/saldo',
+      name: 'saldo',
+      component: () => import('@/views/SaldoView.vue'),
+      meta: { ability: 'caja' },
+    },
+    {
       path: '/bodega',
       name: 'bodega',
       component: () => import('@/views/BodegaView.vue'),

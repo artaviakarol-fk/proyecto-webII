@@ -238,7 +238,26 @@ final class SaldoPrepagoTest extends TestCase
 
         $admin = UserModel::factory()->role(Role::Administrador)->create(['negocio_id' => $this->negocio->id]);
         Sanctum::actingAs($admin, Role::Administrador->abilities());
-        $this->getJson('/api/v1/reportes/cierre-diario')->assertOk()->assertJsonPath('data.totales.saldo', 2000);
+        $this->getJson('/api/v1/reportes/cierre-diario')
+            ->assertOk()
+            ->assertJsonPath('data.totales.saldo', 2000)
+            ->assertJsonPath('data.total', 2000)
+            ->assertJsonPath('data.recargas_saldo', ['cantidad' => 1, 'total' => 5000]);
+    }
+
+    /** The cash of the recargas shows apart in the closing: it is in the drawer, but it is not a sale. */
+    public function test_the_daily_closing_shows_the_cash_of_the_top_ups_apart(): void
+    {
+        $this->topUp('5000');
+        $this->topUp('2500');
+
+        $admin = UserModel::factory()->role(Role::Administrador)->create(['negocio_id' => $this->negocio->id]);
+        Sanctum::actingAs($admin, Role::Administrador->abilities());
+        $this->getJson('/api/v1/reportes/cierre-diario')
+            ->assertOk()
+            ->assertJsonPath('data.cantidad_ventas', 0)
+            ->assertJsonPath('data.total', 0)
+            ->assertJsonPath('data.recargas_saldo', ['cantidad' => 2, 'total' => 7500]);
     }
 
     /** The application cannot change nor delete a movement: a mistake is fixed with a new one. */

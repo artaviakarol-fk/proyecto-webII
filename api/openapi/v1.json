@@ -6488,13 +6488,29 @@
                     },
                     "total": {
                         "type": "number"
+                    },
+                    "recargas_saldo": {
+                        "type": "object",
+                        "properties": {
+                            "cantidad": {
+                                "type": "integer"
+                            },
+                            "total": {
+                                "type": "number"
+                            }
+                        },
+                        "required": [
+                            "cantidad",
+                            "total"
+                        ]
                     }
                 },
                 "required": [
                     "fecha",
                     "cantidad_ventas",
                     "totales",
-                    "total"
+                    "total",
+                    "recargas_saldo"
                 ],
                 "title": "DailyClosingResource"
             },
@@ -7094,7 +7110,36 @@
                     },
                     "movimientos": {
                         "type": "array",
-                        "items": {}
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "tipo": {
+                                    "type": "string"
+                                },
+                                "monto": {
+                                    "type": "number"
+                                },
+                                "venta_id": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "fecha": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "tipo",
+                                "monto",
+                                "venta_id",
+                                "fecha"
+                            ]
+                        }
                     }
                 },
                 "required": [

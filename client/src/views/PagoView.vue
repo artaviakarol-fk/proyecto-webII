@@ -4,9 +4,9 @@ import { useRouter } from 'vue-router'
 
 import StateBox from '@/components/StateBox.vue'
 import { useAsync } from '@/composables/useAsync'
-import { buy, listGateways } from '@/services/api'
+import { buy, buyWithBalance, getPrepaidStatement, listGateways } from '@/services/api'
 import { createCardMethod, createSinpeMethod } from '@/services/onvo'
-import type { GatewayId, PayMethod } from '@/services/types'
+import type { GatewayId, PayMethod, PrepaidPurchase } from '@/services/types'
 import { useReservationsStore } from '@/stores/reservations'
 import { useSessionStore } from '@/stores/session'
 import { digitsOnly, nationalId, parseExpiry, sinpePhone } from '@/utils/card'
@@ -17,6 +17,7 @@ const router = useRouter()
 const reservations = useReservationsStore()
 const session = useSessionStore()
 const gateways = useAsync(listGateways)
+const balance = useAsync(getPrepaidStatement)
 
 const methodLabel: Record<string, string> = { tarjeta: 'Tarjeta', sinpe_movil: 'SINPE Móvil' }
 
@@ -27,6 +28,12 @@ const method = ref<PayMethod | null>(null)
 const card = ref({ holder: '', number: '', expiry: '', cvv: '' })
 const sinpe = ref({ identification: '', phone: '' })
 const buyerId = ref('')
+
+// Paying with the prepaid balance instead of a gateway; it only makes sense when the balance covers the total.
+const useBalance = ref(false)
+const paidWithBalance = ref<PrepaidPurchase | null>(null)
+const availableBalance = computed(() => balance.data.value?.saldo ?? 0)
+const balanceCovers = computed(() => availableBalance.value >= reservations.total && reservations.total > 0)
 
 const submitting = ref(false)
 const error = ref<string | null>(null)
@@ -42,11 +49,25 @@ watch(chosen, (option) => {
 })
 
 onMounted(async () => {
-  void reservations.load()
-  await gateways.run()
+  await Promise.all([reservations.load(), gateways.run(), balance.run()])
   const preferred = available.value.find((g) => g.predeterminada) ?? available.value[0]
   gateway.value = preferred?.proveedor ?? null
+  // If the balance pays it all, it is the quickest way: it is chosen first.
+  useBalance.value = balanceCovers.value
 })
+
+function chooseGateway(id: GatewayId) {
+  useBalance.value = false
+  gateway.value = id
+}
+
+/** Pays what the cliente reserved with its balance; nothing goes through a gateway, so it is paid on the spot. */
+async function payWithBalance() {
+  const purchase = await buyWithBalance(buyerId.value.trim() === '' ? null : buyerId.value.trim())
+  lastSale.set(purchase.venta_id)
+  reservations.clear()
+  paidWithBalance.value = purchase
+}
 
 /** Builds the ONVO payment method in the browser, so card data never goes through our API. */
 async function onvoMethodId(option: NonNullable<typeof chosen.value>): Promise<string> {
@@ -78,10 +99,15 @@ async function onvoMethodId(option: NonNullable<typeof chosen.value>): Promise<s
 }
 
 async function pay() {
-  if (!chosen.value || !method.value || submitting.value) return
+  if (submitting.value || (!useBalance.value && (!chosen.value || !method.value))) return
   submitting.value = true
   error.value = null
   try {
+    if (useBalance.value) {
+      await payWithBalance()
+      return
+    }
+    if (!chosen.value || !method.value) return
     const providerMethodId = chosen.value.requiere_metodo_cliente ? await onvoMethodId(chosen.value) : null
     const payment = await buy({
       metodo_pago: method.value,
@@ -110,7 +136,14 @@ async function pay() {
   <div class="pago">
     <h1>Pagar</h1>
 
+    <div v-if="paidWithBalance" class="card done" role="status">
+      <h2>Compra pagada con su saldo</h2>
+      <p>Pagó {{ formatMoney(paidWithBalance.total) }}. Le queda {{ formatMoney(paidWithBalance.saldo_restante) }} de saldo.</p>
+      <button class="primary" type="button" @click="router.push({ name: 'tienda' })">Volver a la tienda</button>
+    </div>
+
     <StateBox
+      v-else
       :loading="reservations.loading && reservations.items.length === 0"
       :error="reservations.error"
       :empty="reservations.items.length === 0"
@@ -131,14 +164,29 @@ async function pay() {
               <label class="f">Procesar el pago con</label>
               <div class="opts" role="radiogroup" aria-label="Pasarela de pago">
                 <button
+                  v-if="balance.data.value"
+                  type="button"
+                  class="opt"
+                  :class="{ on: useBalance }"
+                  role="radio"
+                  :aria-checked="useBalance"
+                  :disabled="!balanceCovers"
+                  @click="useBalance = true"
+                >
+                  <b>Mi saldo</b>
+                  <small>
+                    Disponible {{ formatMoney(availableBalance) }}{{ balanceCovers ? '' : ' · no alcanza para este pedido' }}
+                  </small>
+                </button>
+                <button
                   v-for="g in available"
                   :key="g.proveedor"
                   type="button"
                   class="opt"
-                  :class="{ on: gateway === g.proveedor }"
+                  :class="{ on: !useBalance && gateway === g.proveedor }"
                   role="radio"
-                  :aria-checked="gateway === g.proveedor"
-                  @click="gateway = g.proveedor"
+                  :aria-checked="!useBalance && gateway === g.proveedor"
+                  @click="chooseGateway(g.proveedor)"
                 >
                   <b>{{ g.nombre }}</b>
                   <small>
@@ -151,7 +199,7 @@ async function pay() {
                 </button>
               </div>
 
-              <template v-if="chosen && chosen.metodos.length > 1">
+              <template v-if="!useBalance && chosen && chosen.metodos.length > 1">
                 <label class="f gap">Método</label>
                 <div class="opts" role="radiogroup" aria-label="Método de pago">
                   <button
@@ -173,10 +221,14 @@ async function pay() {
             </StateBox>
           </div>
 
-          <form v-if="chosen" id="pay-form" class="card form" @submit.prevent="pay">
+          <form v-if="chosen || useBalance" id="pay-form" class="card form" @submit.prevent="pay">
             <div class="step"><i>2</i><h3>Sus datos de pago</h3></div>
 
-            <template v-if="chosen.requiere_metodo_cliente && method === 'tarjeta'">
+            <p v-if="useBalance" class="note">
+              Se paga con su saldo al instante. Le quedará {{ formatMoney(availableBalance - reservations.total) }}.
+            </p>
+
+            <template v-if="!useBalance && chosen?.requiere_metodo_cliente && method === 'tarjeta'">
               <label>Nombre en la tarjeta <input v-model="card.holder" required autocomplete="cc-name" /></label>
               <label>
                 Número de tarjeta
@@ -194,12 +246,12 @@ async function pay() {
               </div>
             </template>
 
-            <template v-if="chosen.requiere_metodo_cliente && method === 'sinpe_movil'">
+            <template v-if="!useBalance && chosen?.requiere_metodo_cliente && method === 'sinpe_movil'">
               <label>Cédula <input v-model="sinpe.identification" inputmode="numeric" required /></label>
               <label>Teléfono SINPE <input v-model="sinpe.phone" inputmode="tel" required autocomplete="tel" /></label>
             </template>
 
-            <p v-if="!chosen.requiere_metodo_cliente" class="note">
+            <p v-if="!useBalance && chosen && !chosen.requiere_metodo_cliente" class="note">
               Se le llevará a {{ chosen.nombre }} para aprobar el pago y luego volverá aquí.
             </p>
 
@@ -220,8 +272,17 @@ async function pay() {
           <div class="tot">
             <div class="big"><span>Total</span><span>{{ formatMoney(reservations.total) }}</span></div>
           </div>
-          <button class="primary full lg" type="submit" form="pay-form" :disabled="submitting || !chosen || !method">
-            {{ submitting ? 'Procesando pago…' : `Pagar ${formatMoney(reservations.total)}${chosen ? ' con ' + chosen.nombre : ''}` }}
+          <button
+            class="primary full lg"
+            type="submit"
+            form="pay-form"
+            :disabled="submitting || (!useBalance && (!chosen || !method))"
+          >
+            {{
+              submitting
+                ? 'Procesando pago…'
+                : `Pagar ${formatMoney(reservations.total)}${useBalance ? ' con mi saldo' : chosen ? ' con ' + chosen.nombre : ''}`
+            }}
           </button>
         </div>
       </div>
@@ -237,4 +298,5 @@ async function pay() {
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
 .f { display: block; margin-bottom: 0.4rem; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
 .gap { margin-top: 1rem; }
+.done { display: grid; gap: 0.6rem; max-width: 520px; }
 </style>

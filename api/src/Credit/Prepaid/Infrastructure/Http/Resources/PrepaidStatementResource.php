@@ -29,6 +29,7 @@ final class PrepaidStatementResource extends JsonResource
     {
         return [
             'saldo' => (float) $this->statement->balance,
+            /** @var list<array{id: string, tipo: string, monto: float, venta_id: string|null, fecha: string}> */
             'movimientos' => array_map(fn (PrepaidMovementData $movement): array => [
                 'id' => $movement->id,
                 'tipo' => $movement->type,

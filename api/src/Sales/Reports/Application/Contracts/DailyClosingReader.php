@@ -17,4 +17,12 @@ interface DailyClosingReader
      * @return array<string, array{count: int, total: Money}> Keyed by the way of paying.
      */
     public function collectedOn(NegocioId $negocioId, DateTimeImmutable $day): array;
+
+    /**
+     * The cash the register received on a day to load into prepaid balances: how many recargas and their sum. It is
+     * money in the drawer, but not a sale.
+     *
+     * @return array{count: int, total: Money}
+     */
+    public function topUpsOn(NegocioId $negocioId, DateTimeImmutable $day): array;
 }
