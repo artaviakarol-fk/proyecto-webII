@@ -69,7 +69,8 @@ async function topUp() {
 </template>
 
 <style scoped>
-.saldo { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1rem; align-items: start; max-width: 900px; }
+.saldo { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1rem; align-items: start; max-width: 900px; margin: 0 auto; }
+.saldo:not(:has(> aside)) { grid-template-columns: minmax(0, 1fr); }
 .block { display: grid; gap: 0.7rem; }
 .block label { display: grid; gap: 0.25rem; }
 .quick { display: flex; gap: 0.5rem; flex-wrap: wrap; }
