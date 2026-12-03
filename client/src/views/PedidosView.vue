@@ -123,7 +123,7 @@ onMounted(orders.run)
 </template>
 
 <style scoped>
-.pedidos { display: grid; gap: 1rem; max-width: 960px; }
+.pedidos { display: grid; gap: 1rem; max-width: 960px; margin: 0 auto; }
 .block { display: grid; gap: 0.7rem; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
 .grid label { display: grid; gap: 0.25rem; }
