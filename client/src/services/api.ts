@@ -33,6 +33,7 @@ import type {
   Tenant,
   TokenResult,
   TopUp,
+  WaitlistEntry,
 } from './types'
 
 interface One<T> { data: T }
@@ -119,6 +120,14 @@ export const getPrepaidStatement = () =>
 
 export const topUpBalance = (correo: string, monto: number) =>
   request<One<TopUp>>('POST', '/saldo-prepago/recargas', { body: { correo, monto } }).then((r) => r.data)
+
+export const listWaitlist = () =>
+  request<Many<WaitlistEntry>>('GET', '/lista-espera').then((r) => r.data)
+
+export const joinWaitlist = (productoId: string, cantidad: number) =>
+  request<One<WaitlistEntry>>('POST', '/lista-espera', { body: { producto_id: productoId, cantidad } }).then((r) => r.data)
+
+export const leaveWaitlist = (entryId: string) => request<void>('DELETE', `/lista-espera/${entryId}`)
 
 export const getPurchasePayment = (saleId: string) =>
   request<One<Payment>>('GET', `/compras/${saleId}/pago`).then((r) => r.data)

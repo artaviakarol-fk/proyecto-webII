@@ -59,6 +59,7 @@ export type TopUp = Schemas['TopUpResource']
 export type PrepaidStatement = Schemas['PrepaidStatementResource']
 export type PrepaidMovement = PrepaidStatement['movimientos'][number]
 export type PrepaidPurchase = Schemas['PrepaidPurchaseResource']
+export type WaitlistEntry = Schemas['WaitlistEntryResource']
 export type RegisterClienteRequest = Schemas['RegisterClienteRequest']
 
 export type GatewayId = PurchaseRequest['pasarela']

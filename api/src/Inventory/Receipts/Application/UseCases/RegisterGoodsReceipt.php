@@ -7,6 +7,7 @@ namespace Src\Inventory\Receipts\Application\UseCases;
 use DateTimeImmutable;
 use Src\Inventory\Products\Application\DTOs\ProductData;
 use Src\Inventory\Products\Application\UseCases\CreateProduct;
+use Src\Inventory\Receipts\Application\Contracts\ReceivedGoodsNotifier;
 use Src\Inventory\Receipts\Application\DTOs\ReceiptDetails;
 use Src\Inventory\Receipts\Application\DTOs\ReceiptLineData;
 use Src\Inventory\Receipts\Application\DTOs\RegisterReceiptCommand;
@@ -23,7 +24,7 @@ use Src\Shared\Domain\ValueObjects\Money;
 
 final readonly class RegisterGoodsReceipt
 {
-    /** Receive the ports of the negocio, the account, the transaction, the receipts and the product creation. */
+    /** Receive the ports of the negocio, the account, the transaction, the receipts, the product creation and the notice. */
     public function __construct(
         private NegocioContext $context,
         private CurrentUser $user,
@@ -31,11 +32,13 @@ final readonly class RegisterGoodsReceipt
         private GoodsReceiptRepository $receipts,
         private CreateProduct $createProduct,
         private GetGoodsReceipt $getReceipt,
+        private ReceivedGoodsNotifier $notifier,
     ) {}
 
     /**
      * Register a delivery in one transaction: create the new products, add every line to the stock and
-     * record who did it. If any line fails, nothing is stored.
+     * record who did it. If any line fails, nothing is stored. The products that received units are announced in the
+     * same transaction, so the clientes waiting for them get their offer before anybody else can take the units.
      */
     public function execute(RegisterReceiptCommand $command): ReceiptDetails
     {
@@ -51,6 +54,10 @@ final readonly class RegisterGoodsReceipt
             );
 
             $this->receipts->save($receipt);
+            $this->notifier->received($receipt->negocioId, array_values(array_unique(array_map(
+                fn (ReceiptLine $line): string => $line->productId->value,
+                $receipt->lines,
+            ))));
 
             return $receipt;
         });
