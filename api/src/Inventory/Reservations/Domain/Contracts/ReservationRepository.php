@@ -35,4 +35,10 @@ interface ReservationRepository
      * @return array<string, int> Units held, by product.
      */
     public function claimActive(NegocioId $negocioId, string $userId, DateTimeImmutable $now): array;
+
+    /** Mark the reserva as expired if it is still active and its time ran out; answer whether it changed. */
+    public function expire(NegocioId $negocioId, ReservationId $id, DateTimeImmutable $now): bool;
+
+    /** Mark every active reserva of the negocio whose time ran out as expired; answer how many changed. */
+    public function expireOverdue(NegocioId $negocioId, DateTimeImmutable $now): int;
 }

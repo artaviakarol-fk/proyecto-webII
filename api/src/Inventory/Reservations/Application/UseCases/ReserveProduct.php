@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Inventory\Reservations\Application\UseCases;
 
+use Src\Inventory\Reservations\Application\Contracts\ReservationDeadlines;
 use Src\Inventory\Reservations\Application\Contracts\ReservationReader;
 use Src\Inventory\Reservations\Application\DTOs\ReservationDetails;
 use Src\Inventory\Reservations\Application\DTOs\ReserveCommand;
@@ -24,11 +25,13 @@ final readonly class ReserveProduct
         private TransactionRunner $transaction,
         private ReservationRepository $reservations,
         private ReservationReader $reader,
+        private ReservationDeadlines $deadlines,
     ) {}
 
     /**
      * Hold units of a product of the current negocio for the cliente of the request. The units stay in the stock,
-     * but nobody else can reserve or buy them until the reserva expires, is cancelled or is paid.
+     * but nobody else can reserve or buy them until the reserva expires, is cancelled or is paid. A queued job
+     * marks it as expired when its 15 minutes run out.
      */
     public function execute(ReserveCommand $command): ReservationDetails
     {
@@ -41,7 +44,10 @@ final readonly class ReserveProduct
             $command->now,
         );
 
-        $this->transaction->run(fn () => $this->reservations->save($reservation));
+        $this->transaction->run(function () use ($reservation): void {
+            $this->reservations->save($reservation);
+            $this->deadlines->expireAt($reservation->negocioId, $reservation->id, $reservation->expiresAt);
+        });
 
         return array_find(
             $this->reader->activeOf($reservation->negocioId, $reservation->userId, $command->now),

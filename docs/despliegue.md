@@ -82,3 +82,29 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 | Error de certificado | Caddy tarda hasta un minuto la primera vez. Ver `docker compose ... logs caddy` |
 | `database: unavailable` | `docker compose ... logs db`. Si se cambiaron las contraseñas después del primer arranque, hay que borrar el volumen: `docker compose ... down -v` y volver a levantar (se pierden los datos) |
 | Error 500 | `docker compose ... logs api` |
+
+## Cola de trabajos y scheduler
+
+Además de la API, Docker levanta dos contenedores con el mismo código:
+
+| Servicio | Qué hace |
+|---|---|
+| `queue` | Worker de la cola (`php artisan queue:work`). Corre los recordatorios de pedidos a proveedores, el vencimiento de las reservas a los 15 minutos y el de las ofertas de la lista de espera. Cada trabajo se reintenta hasta 5 veces (a los 10 s, 1 min y 5 min) y, si se agotan los intentos, queda en `failed_jobs` y el recordatorio queda como `fallido` con su error. |
+| `scheduler` | Corre `php artisan schedule:work`, que cada 5 minutos ejecuta `cola:revisar-pendientes`: la red de seguridad que entrega los recordatorios atrasados y vence las reservas si el worker estuvo detenido. |
+
+La cola usa la tabla `jobs` de PostgreSQL (`QUEUE_CONNECTION=database`), así que no hace falta Redis.
+
+Para revisarlos en el servidor:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml ps            # queue y scheduler en "running"
+docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f queue # lo que procesa el worker
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec api php artisan queue:failed   # trabajos que fallaron
+```
+
+Después de cada despliegue hay que reiniciar el worker para que tome el código nuevo:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml restart queue scheduler
+```
+

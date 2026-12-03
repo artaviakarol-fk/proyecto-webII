@@ -1094,6 +1094,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pedidos-proveedor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The scheduled orders, the next delivery first; `todos=1` adds the received and cancelled ones */
+        get: operations["inventory.supplier-orders.index"];
+        put?: never;
+        /**
+         * Schedule an order to a supplier
+         * @description The system reminds the administration the day before and the same day, at 7 a. m., both for ordering and for
+         *     the delivery; each reminder is a job in the queue. The system never places the order itself.
+         */
+        post: operations["inventory.supplier-orders.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos-proveedor/{pedido}/recibido": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The delivery arrived; the reminders that have not gone out are discarded */
+        post: operations["inventory.supplier-orders.receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos-proveedor/{pedido}/cancelar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The order will not be placed; the reminders that have not gone out are discarded */
+        post: operations["inventory.supplier-orders.cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recordatorios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The reminders that went out, the newest first; `no_leidos=1` keeps only the new ones */
+        get: operations["inventory.supplier-orders.reminders.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recordatorios/{recordatorio}/leido": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a reminder as read */
+        post: operations["inventory.supplier-orders.reminders.read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plataforma/negocios": {
         parameters: {
             query?: never;
@@ -1756,6 +1846,18 @@ export interface components {
                 costo_unitario: number;
             }[];
         };
+        /** ReminderResource */
+        ReminderResource: {
+            id: string;
+            pedido_id: string;
+            proveedor: string;
+            detalle: string | null;
+            tipo: string;
+            anticipacion: string;
+            fecha: string;
+            enviado_en: string;
+            leido_en: string | null;
+        };
         /** ReplaceOpeningHoursRequest */
         ReplaceOpeningHoursRequest: {
             dias: {
@@ -1896,6 +1998,26 @@ export interface components {
             permisos: components["schemas"]["Permission"][];
         };
         /**
+         * ScheduleSupplierOrderRequest
+         * @description An order to a supplier: who, what, the day to order and the day of the delivery.
+         */
+        ScheduleSupplierOrderRequest: {
+            /** @description Proveedor, por ejemplo "Dos Pinos". */
+            proveedor: string;
+            /** @description Qué se va a pedir (opcional). */
+            detalle?: string | null;
+            /**
+             * Format: date
+             * @description Día en que hay que hacer el pedido (AAAA-MM-DD), de hoy en adelante.
+             */
+            fecha_pedido: string;
+            /**
+             * Format: date
+             * @description Día en que llega la entrega (AAAA-MM-DD), el mismo día del pedido o después.
+             */
+            fecha_entrega: string;
+        };
+        /**
          * SellOnFiadoRequest
          * @description The customer an open sale is charged to.
          */
@@ -1965,6 +2087,22 @@ export interface components {
             precio_mensual: number;
             aviso: string | null;
             pagos: unknown[];
+        };
+        /** SupplierOrderResource */
+        SupplierOrderResource: {
+            id: string;
+            proveedor: string;
+            detalle: string | null;
+            fecha_pedido: string;
+            fecha_entrega: string;
+            /** @description programado, recibido o cancelado. */
+            estado: string;
+            recordatorios: {
+                tipo: string;
+                anticipacion: string;
+                programado_para: string;
+                estado: string;
+            }[];
         };
         /** TenantResource */
         TenantResource: {
@@ -5696,6 +5834,284 @@ export interface operations {
             header?: never;
             path: {
                 pasarela: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description El recurso no existe o pertenece a otro negocio. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.supplier-orders.index": {
+        parameters: {
+            query?: {
+                todos?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `SupplierOrderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SupplierOrderResource"][];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.supplier-orders.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleSupplierOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description `SupplierOrderResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SupplierOrderResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "inventory.supplier-orders.receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pedido: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `SupplierOrderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SupplierOrderResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description El recurso no existe o pertenece a otro negocio. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.supplier-orders.cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pedido: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `SupplierOrderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SupplierOrderResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description El recurso no existe o pertenece a otro negocio. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.supplier-orders.reminders.index": {
+        parameters: {
+            query?: {
+                no_leidos?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `ReminderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ReminderResource"][];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.supplier-orders.reminders.read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recordatorio: string;
             };
             cookie?: never;
         };

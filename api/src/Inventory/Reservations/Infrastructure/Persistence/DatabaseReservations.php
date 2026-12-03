@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Inventory\Reservations\Infrastructure\Persistence;
 
 use DateTimeImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Src\Inventory\Products\Domain\Exceptions\ProductNotFoundException;
@@ -159,5 +160,26 @@ final readonly class DatabaseReservations implements ReservationReader, Reservat
         }
 
         return $details;
+    }
+
+    /** Mark one active reserva whose time ran out as expired. */
+    public function expire(NegocioId $negocioId, ReservationId $id, DateTimeImmutable $now): bool
+    {
+        return $this->overdue($negocioId, $now)->where('id', $id->value)->update(['estado' => ReservationStatus::Expired->value, 'updated_at' => $now]) > 0;
+    }
+
+    /** Mark all the active reservas whose time ran out as expired. */
+    public function expireOverdue(NegocioId $negocioId, DateTimeImmutable $now): int
+    {
+        return $this->overdue($negocioId, $now)->update(['estado' => ReservationStatus::Expired->value, 'updated_at' => $now]);
+    }
+
+    /** The active reservas of the negocio whose time ran out. */
+    private function overdue(NegocioId $negocioId, DateTimeImmutable $now): Builder
+    {
+        return DB::table('reservas')
+            ->where('negocio_id', $negocioId->value)
+            ->where('estado', ReservationStatus::Active->value)
+            ->where('expira_en', '<=', $now);
     }
 }
