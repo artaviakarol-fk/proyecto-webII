@@ -22,6 +22,11 @@ const restockDays = ref(30)
 const restock = useAsync(() => getRestock(restockDays.value))
 const restockItems = computed(() => restock.data.value?.productos ?? [])
 const topSellers = computed(() => restock.data.value?.mas_vendidos ?? [])
+/** Bars of the best sellers: each one is as long as its units compared with the best seller. */
+const topBars = computed(() => {
+  const max = Math.max(1, ...topSellers.value.map((i) => i.vendidas))
+  return topSellers.value.map((i) => ({ ...i, width: `${Math.max(3, Math.round((i.vendidas / max) * 100))}%` }))
+})
 const toOrder = computed(() => restockItems.value.filter((i) => i.sugerido > 0))
 const statusLabel: Record<RestockStatus, string> = {
   agotado: 'Agotado',
@@ -216,10 +221,10 @@ onMounted(() => Promise.all([products.run(), expired.run(), restock.run()]))
                 <tr>
                   <th>Código</th>
                   <th>Producto</th>
-                  <th>Stock</th>
-                  <th>Vencidas</th>
-                  <th>Disponibles</th>
-                  <th>Costo</th>
+                  <th class="num">Stock</th>
+                  <th class="num">Vencidas</th>
+                  <th class="num">Disponibles</th>
+                  <th class="num">Costo</th>
                   <th>Estado</th>
                   <th></th>
                 </tr>
@@ -230,10 +235,10 @@ onMounted(() => Promise.all([products.run(), expired.run(), restock.run()]))
                   <td>
                     {{ p.nombre }} <span v-if="p.es_perecedero" class="chip">Perecedero</span>
                   </td>
-                  <td>{{ p.stock }}</td>
-                  <td :class="{ 'expired-count': expiredOf(p.id) > 0 }">{{ expiredOf(p.id) }}</td>
-                  <td>{{ Math.max(0, p.stock - expiredOf(p.id)) }}</td>
-                  <td>{{ formatMoney(p.costo_actual) }}</td>
+                  <td class="num">{{ p.stock }}</td>
+                  <td class="num" :class="{ 'expired-count': expiredOf(p.id) > 0 }">{{ expiredOf(p.id) }}</td>
+                  <td class="num">{{ Math.max(0, p.stock - expiredOf(p.id)) }}</td>
+                  <td class="num">{{ formatMoney(p.costo_actual) }}</td>
                   <td>
                     <span v-if="p.agotado" class="chip agotado">Agotado</span>
                     <span v-else class="chip">Disponible</span>
@@ -294,12 +299,12 @@ onMounted(() => Promise.all([products.run(), expired.run(), restock.run()]))
               <thead>
                 <tr>
                   <th>Producto</th>
-                  <th>Stock</th>
-                  <th>Vendidas</th>
-                  <th>Por día</th>
-                  <th>Alcanza (días)</th>
+                  <th class="num">Stock</th>
+                  <th class="num">Vendidas</th>
+                  <th class="num">Por día</th>
+                  <th class="num">Alcanza (días)</th>
                   <th>Estado</th>
-                  <th>Pedir</th>
+                  <th class="num">Pedir</th>
                 </tr>
               </thead>
               <tbody>
@@ -307,16 +312,16 @@ onMounted(() => Promise.all([products.run(), expired.run(), restock.run()]))
                   <td>
                     {{ i.nombre }} <span class="muted">{{ i.codigo }}</span>
                   </td>
-                  <td>{{ i.stock }}</td>
-                  <td>{{ i.vendidas }}</td>
-                  <td>{{ i.promedio_diario }}</td>
-                  <td>{{ daysLeft(i.dias_restantes) }}</td>
+                  <td class="num">{{ i.stock }}</td>
+                  <td class="num">{{ i.vendidas }}</td>
+                  <td class="num">{{ i.promedio_diario }}</td>
+                  <td class="num">{{ daysLeft(i.dias_restantes) }}</td>
                   <td>
                     <span class="chip" :class="statusClass[i.estado]">{{
                       statusLabel[i.estado]
                     }}</span>
                   </td>
-                  <td :class="{ 'to-order': i.sugerido > 0 }">{{ i.sugerido }}</td>
+                  <td class="num" :class="{ 'to-order': i.sugerido > 0 }">{{ i.sugerido }}</td>
                 </tr>
               </tbody>
             </table>
@@ -326,8 +331,10 @@ onMounted(() => Promise.all([products.run(), expired.run(), restock.run()]))
           <h3>Los más vendidos</h3>
           <p v-if="topSellers.length === 0" class="muted">Todavía no hay ventas en este período.</p>
           <ol v-else class="top">
-            <li v-for="i in topSellers" :key="i.id">
-              {{ i.nombre }}: {{ i.vendidas }} unidades
+            <li v-for="i in topBars" :key="i.id">
+              <span class="top-name">{{ i.nombre }}</span>
+              <span class="top-track" aria-hidden="true"><span class="top-fill" :style="{ width: i.width }"></span></span>
+              <span class="top-units">{{ i.vendidas }} unidades</span>
               <span class="chip" :class="statusClass[i.estado]">{{ statusLabel[i.estado] }}</span>
             </li>
           </ol>
@@ -387,7 +394,7 @@ onMounted(() => Promise.all([products.run(), expired.run(), restock.run()]))
             <thead>
               <tr>
                 <th>Producto</th>
-                <th>Cantidad</th>
+                <th class="num">Cantidad</th>
                 <th>Motivo</th>
                 <th>Registró</th>
                 <th>Fecha</th>
@@ -398,7 +405,7 @@ onMounted(() => Promise.all([products.run(), expired.run(), restock.run()]))
                 <td>
                   {{ e.producto }} <span class="muted">{{ e.codigo }}</span>
                 </td>
-                <td>{{ e.cantidad }}</td>
+                <td class="num">{{ e.cantidad }}</td>
                 <td>{{ e.motivo }}</td>
                 <td>{{ e.registrada_por }}</td>
                 <td>{{ dateTime(e.registrada_en) }}</td>
@@ -554,9 +561,47 @@ fieldset {
 }
 .top {
   margin: 0;
-  padding-left: 1.2rem;
+  padding: 0;
+  list-style: none;
   display: grid;
-  gap: 0.3rem;
+  gap: 0.7rem;
+}
+.top li {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1.1fr) minmax(0, 1.6fr) 8rem 4.5rem;
+  align-items: center;
+  gap: 0.6rem;
+}
+.top-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top-track {
+  height: 0.8rem;
+  border-radius: 999px;
+  background: var(--arena);
+  overflow: hidden;
+}
+.top-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--verde-claro);
+}
+.top-units {
+  text-align: right;
+  font-weight: 700;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .top li {
+    grid-template-columns: minmax(0, 1fr) 8rem;
+  }
+  .top-track {
+    grid-column: 1 / -1;
+    order: 3;
+  }
 }
 .expired-count {
   color: var(--bad);
