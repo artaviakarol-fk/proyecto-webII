@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 
 import AuthImage from '@/components/AuthImage.vue'
 import CategoryIcon from '@/components/CategoryIcon.vue'
+import PrepaidBalance from '@/components/PrepaidBalance.vue'
 import StateBox from '@/components/StateBox.vue'
 import { useAsync } from '@/composables/useAsync'
 import { useNow } from '@/composables/useNow'
@@ -105,6 +106,7 @@ onMounted(() => {
         <h1>Minisúper Teresita</h1>
         <p>Agregue sus productos y pague en línea. Se los guardamos 15 minutos.</p>
       </div>
+      <PrepaidBalance />
       <form class="shop-search" role="search" @submit.prevent="searchNow">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" />

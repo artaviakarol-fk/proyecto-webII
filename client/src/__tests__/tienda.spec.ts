@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   reserve: vi.fn<AnyFn>(),
   cancelReservation: vi.fn<AnyFn>(),
   catalogPhoto: vi.fn<AnyFn>(),
+  getPrepaidStatement: vi.fn<AnyFn>(),
 }))
 vi.mock('@/services/api', () => api)
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn<AnyFn>() }) }))
@@ -31,6 +32,7 @@ beforeEach(() => {
   api.listReservations.mockResolvedValue({ data: [], total: 0 })
   api.listCatalogCategories.mockResolvedValue(['Abarrotes', 'Lácteos'])
   api.catalogPhoto.mockRejectedValue(new Error('sin foto'))
+  api.getPrepaidStatement.mockResolvedValue({ saldo: 0, movimientos: [] })
 })
 
 describe('TiendaView', () => {
@@ -123,5 +125,22 @@ describe('TiendaView', () => {
     await w.find('.addbtn').trigger('click')
     await flushPromises()
     expect(w.text()).toContain('Solo quedan 1 unidades')
+  })
+
+  it('shows the balance of the cliente and its movements', async () => {
+    api.listCatalog.mockResolvedValue(page([product]))
+    api.getPrepaidStatement.mockResolvedValue({
+      saldo: 2000,
+      movimientos: [
+        { id: 'm2', tipo: 'compra', monto: 3000, venta_id: 's1', fecha: '2026-12-02T16:12:00-06:00' },
+        { id: 'm1', tipo: 'recarga', monto: 5000, venta_id: null, fecha: '2026-12-02T15:50:00-06:00' },
+      ],
+    })
+    const w = mount(TiendaView)
+    await flushPromises()
+    expect(w.text()).toContain('Mi saldo')
+    await w.find('.chip-saldo').trigger('click')
+    expect(w.text()).toContain('Recarga en el súper')
+    expect(w.text()).toContain('Compra')
   })
 })

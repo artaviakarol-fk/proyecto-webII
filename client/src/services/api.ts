@@ -11,6 +11,8 @@ import type {
   GatewayOption,
   PaySaleRequest,
   Payment,
+  PrepaidPurchase,
+  PrepaidStatement,
   Product,
   PurchaseRequest,
   RegisterClienteRequest,
@@ -30,6 +32,7 @@ import type {
   SubscriptionPayment,
   Tenant,
   TokenResult,
+  TopUp,
 } from './types'
 
 interface One<T> { data: T }
@@ -107,6 +110,15 @@ export const listGateways = () =>
 
 export const buy = (body: PurchaseRequest) =>
   request<One<Payment>>('POST', '/compras', { body }).then((r) => r.data)
+
+export const buyWithBalance = (cedulaComprador: string | null) =>
+  request<One<PrepaidPurchase>>('POST', '/compras/saldo', { body: { cedula_comprador: cedulaComprador } }).then((r) => r.data)
+
+export const getPrepaidStatement = () =>
+  request<One<PrepaidStatement>>('GET', '/saldo-prepago').then((r) => r.data)
+
+export const topUpBalance = (correo: string, monto: number) =>
+  request<One<TopUp>>('POST', '/saldo-prepago/recargas', { body: { correo, monto } }).then((r) => r.data)
 
 export const getPurchasePayment = (saleId: string) =>
   request<One<Payment>>('GET', `/compras/${saleId}/pago`).then((r) => r.data)

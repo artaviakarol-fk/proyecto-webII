@@ -270,7 +270,7 @@ export interface paths {
         };
         /**
          * Show the income of a day by way of paying
-         * @description Only the administration sees it. It adds the paid sales of the day (efectivo, tarjeta, sinpe_movil and fiado) and
+         * @description Only the administration sees it. It adds the paid sales of the day (efectivo, tarjeta, sinpe_movil, fiado and saldo) and
          *     counts them; it has no cash count and no missing or extra money.
          */
         get: operations["reports.daily-closing"];
@@ -510,6 +510,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/saldo-prepago/recargas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Load cash into the prepaid balance of a cliente
+         * @description The cliente pays at the register and the cashier loads the amount, finding the cliente by the email of its
+         *     account. An email that is not an active cliente of the negocio answers 404.
+         */
+        post: operations["credit.prepaid.top-ups.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saldo-prepago": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The prepaid balance of the cliente of the token and its latest 20 movements */
+        get: operations["credit.prepaid.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/productos": {
         parameters: {
             query?: never;
@@ -632,6 +670,28 @@ export interface paths {
          *     while it is pending (SINPE Móvil, PayPal) its `venta_id` is used to ask how it stands.
          */
         post: operations["sales.purchases.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/saldo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buy what the cliente reserved and pay it with its prepaid balance
+         * @description The reservas become a sale that is paid on the spot with the balance, all or nothing: if the balance does not
+         *     cover the total it answers 409 and the reservas stay active, so the cliente can pay with ONVO or PayPal instead.
+         *     Two purchases of the same cliente at the same time never leave the balance below zero.
+         */
+        post: operations["sales.purchases.balance.store"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1279,8 +1339,13 @@ export interface components {
                 tarjeta: number;
                 sinpe_movil: number;
                 fiado: number;
+                saldo: number;
             };
             total: number;
+            recargas_saldo: {
+                cantidad: number;
+                total: number;
+            };
         };
         /**
          * DraftSaleRequest
@@ -1467,6 +1532,27 @@ export interface components {
          * @enum {string}
          */
         Permission: "administrar" | "caja" | "inventario";
+        /** PrepaidPurchaseResource */
+        PrepaidPurchaseResource: {
+            venta_id: string;
+            /** @constant */
+            estado: "cobrada";
+            /** @constant */
+            metodo_pago: "saldo";
+            total: number;
+            saldo_restante: number;
+        };
+        /** PrepaidStatementResource */
+        PrepaidStatementResource: {
+            saldo: number;
+            movimientos: {
+                id: string;
+                tipo: string;
+                monto: number;
+                venta_id: string | null;
+                fecha: string;
+            }[];
+        };
         /**
          * Problema
          * @description Documento de problema (RFC 9457, `application/problem+json`).
@@ -1526,6 +1612,14 @@ export interface components {
             /** @enum {string} */
             pasarela: "onvo" | "paypal";
             metodo_proveedor_id?: string | null;
+            cedula_comprador?: string | null;
+        };
+        /**
+         * PurchaseWithBalanceRequest
+         * @description A purchase paid with the prepaid balance needs nothing else, except the id number of the buyer for liquor.
+         */
+        PurchaseWithBalanceRequest: {
+            /** @description Cédula de quien compra; obligatoria si lo reservado incluye licor. */
             cedula_comprador?: string | null;
         };
         /** ReceiptResource */
@@ -1841,6 +1935,32 @@ export interface components {
             tipo: "Bearer";
             abilities: string[];
             debe_cambiar_contrasena: boolean;
+        };
+        /**
+         * TopUpRequest
+         * @description A recarga: the email of the cliente and the amount it paid in cash.
+         */
+        TopUpRequest: {
+            /**
+             * Format: email
+             * @description Correo de la cuenta del cliente que recarga.
+             */
+            correo: string;
+            /** @description Monto en colones que el cliente entregó en efectivo; de ₡100 a ₡500 000 por recarga. */
+            monto: number;
+        };
+        /** TopUpResource */
+        TopUpResource: {
+            id: string;
+            cliente: {
+                id: string;
+                nombre: string;
+                correo: string;
+            };
+            monto: number;
+            saldo_anterior: number;
+            saldo: number;
+            fecha: string;
         };
         /** UpdateTenantRequest */
         UpdateTenantRequest: {
@@ -3491,6 +3611,91 @@ export interface operations {
             };
         };
     };
+    "credit.prepaid.top-ups.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopUpRequest"];
+            };
+        };
+        responses: {
+            /** @description `TopUpResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["TopUpResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "credit.prepaid.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `PrepaidStatementResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PrepaidStatementResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     "inventory.products.index": {
         parameters: {
             query?: {
@@ -4054,6 +4259,51 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["PaymentResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "sales.purchases.balance.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PurchaseWithBalanceRequest"];
+            };
+        };
+        responses: {
+            /** @description `PrepaidPurchaseResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PrepaidPurchaseResource"];
                     };
                 };
             };
