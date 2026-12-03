@@ -195,7 +195,7 @@ onMounted(products.run)
             <span
               >{{ p.nombre }} <small class="muted">{{ p.codigo }}</small></span
             >
-            <span>{{ formatMoney(p.precio_venta) }}</span>
+            <span class="price">{{ formatMoney(p.precio_venta) }}</span>
             <button type="button" :disabled="p.agotado" @click="add(p)">
               {{ p.agotado ? 'Agotado' : 'Agregar' }}
             </button>
@@ -400,6 +400,15 @@ ul {
   justify-content: space-between;
   padding: 0.35rem 0;
   border-bottom: 1px solid var(--border);
+}
+.products li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6rem 6.5rem;
+}
+.products .price {
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .qty {
   width: 4.5rem;

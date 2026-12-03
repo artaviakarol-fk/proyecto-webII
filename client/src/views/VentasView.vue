@@ -111,7 +111,7 @@ watch([estado, fecha, pageSize], () => {
       >
         <table>
           <thead>
-            <tr><th>Fecha</th><th>Cajero</th><th>Método</th><th>Estado</th><th>Total</th><th></th></tr>
+            <tr><th>Fecha</th><th>Cajero</th><th>Método</th><th>Estado</th><th class="num">Total</th><th></th></tr>
           </thead>
           <tbody>
             <tr v-for="sale in sales.data.value?.data ?? []" :key="sale.id" :class="{ selected: detail?.id === sale.id }">
@@ -119,7 +119,7 @@ watch([estado, fecha, pageSize], () => {
               <td>{{ sale.cajero.nombre }}</td>
               <td>{{ paymentLabel(sale) }}</td>
               <td><span class="chip" :class="sale.estado">{{ statusLabel[sale.estado] ?? sale.estado }}</span></td>
-              <td>{{ formatMoney(sale.total) }}</td>
+              <td class="num">{{ formatMoney(sale.total) }}</td>
               <td><button type="button" @click="toggleDetail(sale.id)">{{ detail?.id === sale.id ? 'Ocultar detalle' : 'Ver detalle' }}</button></td>
             </tr>
           </tbody>

@@ -135,7 +135,10 @@ describe('BodegaView', () => {
     expect(table.text()).toContain('Crítico')
     expect(table.text()).toContain('Bien')
     expect(w.text()).toContain('Hay 2 productos para pedir')
-    expect(w.text()).toContain('Leche: 30 unidades')
+    const top = w.get('.top')
+    expect(top.text()).toContain('Leche')
+    expect(top.text()).toContain('30 unidades')
+    expect(top.findAll('.top-fill')).toHaveLength(1)
   })
 
   it('says so when nothing needs to be ordered', async () => {
