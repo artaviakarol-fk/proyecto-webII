@@ -1219,6 +1219,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lista-espera": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The lines the cliente is in, with its position or its offer */
+        get: operations["inventory.waitlist.index"];
+        put?: never;
+        /**
+         * Join the line of a sold-out product
+         * @description A product that still has units answers 409 (it is reserved directly), and so does a second place in the same
+         *     line. When units arrive, the first one in line gets them held as a reserva for 15 minutes; if it does not pay,
+         *     they go to the next one.
+         */
+        post: operations["inventory.waitlist.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lista-espera/{lugar}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Leave a line; if the cliente had an offer, its units go at once to the next one */
+        delete: operations["inventory.waitlist.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1425,6 +1465,19 @@ export interface components {
             correo: string;
             contrasena: string;
             dispositivo: string;
+        };
+        /**
+         * JoinWaitlistRequest
+         * @description The product the cliente waits for and how many units it wants.
+         */
+        JoinWaitlistRequest: {
+            /**
+             * Format: uuid
+             * @description Producto agotado que el cliente espera.
+             */
+            producto_id: string;
+            /** @description Unidades que quiere; si llegan menos, se le ofrecen las que haya. De 1 a 100, 1 si no se indica. */
+            cantidad?: number;
         };
         /** ManualPaymentRequest */
         ManualPaymentRequest: {
@@ -1980,6 +2033,20 @@ export interface components {
              * @description Maximum file size: 2048 kilobytes.
              */
             imagen: string;
+        };
+        /** WaitlistEntryResource */
+        WaitlistEntryResource: {
+            id: string;
+            producto: {
+                id: string;
+                nombre: string;
+            };
+            cantidad: number;
+            estado: string;
+            posicion: number | null;
+            cantidad_ofrecida: number | null;
+            oferta_expira_en: string | null;
+            fecha: string;
         };
     };
     responses: {
@@ -6037,6 +6104,138 @@ export interface operations {
             };
             /** @description No autenticado: falta el token o no es válido. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.waitlist.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `WaitlistEntryResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["WaitlistEntryResource"][];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.waitlist.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinWaitlistRequest"];
+            };
+        };
+        responses: {
+            /** @description `WaitlistEntryResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["WaitlistEntryResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "inventory.waitlist.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lugar: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description El recurso no existe o pertenece a otro negocio. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

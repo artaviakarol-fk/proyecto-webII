@@ -6059,6 +6059,182 @@
                     }
                 }
             }
+        },
+        "/lista-espera": {
+            "get": {
+                "operationId": "inventory.waitlist.index",
+                "summary": "The lines the cliente is in, with its position or its offer",
+                "tags": [
+                    "Waitlist"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `WaitlistEntryResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/WaitlistEntryResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "comprar"
+                ]
+            },
+            "post": {
+                "operationId": "inventory.waitlist.store",
+                "description": "A product that still has units answers 409 (it is reserved directly), and so does a second place in the same\nline. When units arrive, the first one in line gets them held as a reserva for 15 minutes; if it does not pay,\nthey go to the next one.",
+                "summary": "Join the line of a sold-out product",
+                "tags": [
+                    "Waitlist"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/JoinWaitlistRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`WaitlistEntryResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/WaitlistEntryResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "comprar"
+                ]
+            }
+        },
+        "/lista-espera/{lugar}": {
+            "delete": {
+                "operationId": "inventory.waitlist.destroy",
+                "summary": "Leave a line; if the cliente had an offer, its units go at once to the next one",
+                "tags": [
+                    "Waitlist"
+                ],
+                "parameters": [
+                    {
+                        "name": "lugar",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "El recurso no existe o pertenece a otro negocio.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "comprar"
+                ]
+            }
         }
     },
     "components": {
@@ -6769,6 +6945,27 @@
                     "dispositivo"
                 ],
                 "title": "IssueTokenRequest"
+            },
+            "JoinWaitlistRequest": {
+                "type": "object",
+                "description": "The product the cliente waits for and how many units it wants.",
+                "properties": {
+                    "producto_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Producto agotado que el cliente espera."
+                    },
+                    "cantidad": {
+                        "type": "integer",
+                        "description": "Unidades que quiere; si llegan menos, se le ofrecen las que haya. De 1 a 100, 1 si no se indica.",
+                        "minimum": 1,
+                        "maximum": 100
+                    }
+                },
+                "required": [
+                    "producto_id"
+                ],
+                "title": "JoinWaitlistRequest"
             },
             "ManualPaymentRequest": {
                 "type": "object",
@@ -8585,6 +8782,67 @@
                     "imagen"
                 ],
                 "title": "UploadImageRequest"
+            },
+            "WaitlistEntryResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "producto": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "nombre": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "nombre"
+                        ]
+                    },
+                    "cantidad": {
+                        "type": "integer"
+                    },
+                    "estado": {
+                        "type": "string"
+                    },
+                    "posicion": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "cantidad_ofrecida": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "oferta_expira_en": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "fecha": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "producto",
+                    "cantidad",
+                    "estado",
+                    "posicion",
+                    "cantidad_ofrecida",
+                    "oferta_expira_en",
+                    "fecha"
+                ],
+                "title": "WaitlistEntryResource"
             }
         },
         "responses": {
