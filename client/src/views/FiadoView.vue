@@ -91,7 +91,7 @@ onMounted(customers.run)
       >
         <table>
           <thead>
-            <tr><th>Cliente</th><th>Debe</th><th>Límite</th><th>Disponible</th><th></th></tr>
+            <tr><th>Cliente</th><th class="num">Debe</th><th class="num">Límite</th><th class="num">Disponible</th><th></th></tr>
           </thead>
           <tbody>
             <tr v-for="c in customersPager.visible.value" :key="c.id" :class="{ selected: selected?.id === c.id }">
@@ -99,9 +99,9 @@ onMounted(customers.run)
                 {{ c.nombre }}
                 <span v-if="!c.activo" class="chip">Inactivo</span>
               </td>
-              <td>{{ formatMoney(c.saldo_actual) }}</td>
-              <td>{{ formatMoney(c.limite_efectivo) }}</td>
-              <td>{{ formatMoney(c.disponible) }}</td>
+              <td class="num">{{ formatMoney(c.saldo_actual) }}</td>
+              <td class="num">{{ formatMoney(c.limite_efectivo) }}</td>
+              <td class="num">{{ formatMoney(c.disponible) }}</td>
               <td><button type="button" @click="choose(c)">{{ selected?.id === c.id ? 'Cerrar' : 'Gestionar' }}</button></td>
             </tr>
           </tbody>

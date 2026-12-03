@@ -454,6 +454,7 @@ onMounted(() => Promise.all([products.run(), expired.run(), restock.run()]))
 }
 .tabs {
   display: flex;
+  justify-content: center;
   gap: 0.25rem;
   flex-wrap: wrap;
   border-bottom: 2px solid var(--border);
@@ -495,6 +496,7 @@ onMounted(() => Promise.all([products.run(), expired.run(), restock.run()]))
 }
 .receipt {
   max-width: 560px;
+  margin: 0 auto;
 }
 .table-wrap {
   overflow-x: auto;
