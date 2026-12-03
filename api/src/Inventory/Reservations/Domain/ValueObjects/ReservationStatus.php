@@ -14,4 +14,6 @@ enum ReservationStatus: string
 
     /** The cliente paid: the units became a sale. */
     case Confirmed = 'confirmada';
+    /** The 15 minutes ran out without a payment; a queued job marks it so. */
+    case Expired = 'vencida';
 }

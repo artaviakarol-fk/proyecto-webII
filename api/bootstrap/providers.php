@@ -13,6 +13,7 @@ use Src\Inventory\Products\Infrastructure\ProductsServiceProvider;
 use Src\Inventory\Receipts\Infrastructure\ReceiptsServiceProvider;
 use Src\Inventory\Reservations\Infrastructure\ReservationsServiceProvider;
 use Src\Inventory\Restock\Infrastructure\RestockServiceProvider;
+use Src\Inventory\SupplierOrders\Infrastructure\SupplierOrdersServiceProvider;
 use Src\Inventory\Waitlist\Infrastructure\WaitlistServiceProvider;
 use Src\Negocios\OpeningHours\Infrastructure\OpeningHoursServiceProvider;
 use Src\Negocios\Profile\Infrastructure\ProfileServiceProvider;
@@ -36,6 +37,7 @@ return [
     ExpirationsServiceProvider::class,
     ReservationsServiceProvider::class,
     RestockServiceProvider::class,
+    SupplierOrdersServiceProvider::class,
     WaitlistServiceProvider::class,
     SalesServiceProvider::class,
     ReportsServiceProvider::class,
