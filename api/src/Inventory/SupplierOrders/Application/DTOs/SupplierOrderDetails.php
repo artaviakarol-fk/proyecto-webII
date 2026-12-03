@@ -8,7 +8,7 @@ namespace Src\Inventory\SupplierOrders\Application\DTOs;
 final readonly class SupplierOrderDetails
 {
     /**
-     * Hold plain data; dates are YYYY-MM-DD.
+     * Hold plain data; dates are YYYY-MM-DD. The calendar state is sin_calendario, pendiente, sincronizado or fallido.
      *
      * @param  list<array{tipo: string, anticipacion: string, programado_para: string, estado: string}>  $reminders
      */
@@ -20,5 +20,6 @@ final readonly class SupplierOrderDetails
         public string $deliveryDate,
         public string $status,
         public array $reminders,
+        public string $calendar = 'sin_calendario',
     ) {}
 }

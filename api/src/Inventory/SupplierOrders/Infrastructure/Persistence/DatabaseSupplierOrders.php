@@ -229,7 +229,7 @@ final readonly class DatabaseSupplierOrders implements Reminders, SupplierOrderR
     /** An order with its reminders. */
     private function details(object $row): SupplierOrderDetails
     {
-        /** @var object{id: string, proveedor: string, detalle: string|null, fecha_pedido: string, fecha_entrega: string, estado: string} $row */
+        /** @var object{id: string, proveedor: string, detalle: string|null, fecha_pedido: string, fecha_entrega: string, estado: string, calendario_estado: string} $row */
         $reminders = DB::table('recordatorios')
             ->where('pedido_id', $row->id)
             ->orderBy('programado_para')
@@ -252,6 +252,7 @@ final readonly class DatabaseSupplierOrders implements Reminders, SupplierOrderR
             substr($row->fecha_entrega, 0, 10),
             $row->estado,
             array_values($reminders->all()),
+            $row->calendario_estado,
         );
     }
 }

@@ -37,6 +37,8 @@ final class SupplierOrderResource extends JsonResource
             'estado' => $this->order->status,
             /** @var list<array{tipo: string, anticipacion: string, programado_para: string, estado: string}> */
             'recordatorios' => $this->order->reminders,
+            /** sin_calendario, pendiente (espera la cola), sincronizado o fallido: cómo va en el Google Calendar del negocio. */
+            'calendario' => $this->order->calendar,
         ];
     }
 }

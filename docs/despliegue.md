@@ -129,3 +129,37 @@ Para revisarlo:
 docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f reverb
 ```
 
+
+## Google Calendar de los pedidos (extra #36)
+
+Cada negocio puede conectar su propio Google Calendar desde la pantalla **Pedidos**. Cuando agenda un pedido a un proveedor, el worker de la cola crea dos eventos de día completo: el día de hacer el pedido y el de la entrega. Si el pedido se marca como recibido, los eventos quedan con ✔; si se cancela, se borran. Google nunca se llama dentro de la petición: si no responde, el pedido se agenda igual, la cola reintenta y la pantalla muestra "No llegó".
+
+El sistema escribe con **una cuenta de servicio de Google**, que es la misma para todos los negocios. Su llave es un archivo JSON que **nunca se sube al repositorio**.
+
+| Dónde | Ruta de la llave |
+|---|---|
+| Local | `api/storage/app/google/calendario.json` |
+| Servidor | La misma ruta dentro de la carpeta del proyecto en el VPS |
+
+Para subir la llave al VPS desde la compu (Git Bash):
+
+```bash
+ssh <usuario>@<ip-del-vps> "mkdir -p proyecto-webII/api/storage/app/google"
+scp calendario.json <usuario>@<ip-del-vps>:proyecto-webII/api/storage/app/google/calendario.json
+```
+
+La carpeta `api` está montada en los contenedores `api`, `queue` y `scheduler`, así que no hace falta reconstruir la imagen; basta con reiniciar el worker:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml restart queue
+```
+
+Sin la llave, la pantalla de Pedidos dice que Google Calendar no está configurado y todo lo demás funciona igual.
+
+Para conectar el calendario de un negocio:
+
+1. El dueño crea un calendario en Google Calendar.
+2. Lo comparte con el correo de la cuenta de servicio, que aparece en la pantalla de Pedidos, con el permiso **"Hacer cambios en los eventos"**.
+3. Pega el **ID del calendario** (en "Integrar el calendario") en la pantalla de Pedidos. La API le pregunta a Google si de verdad puede escribir antes de guardarlo.
+
+El scheduler (`cola:revisar-pendientes`, cada 5 minutos) vuelve a encolar los pedidos que esperaron más de 10 minutos y los que fallaron hace más de una hora.
