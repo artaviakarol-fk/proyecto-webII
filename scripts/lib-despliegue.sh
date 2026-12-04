@@ -7,10 +7,13 @@ dc() {
 }
 
 # Espera a que /api/v1/health diga "ok" (hasta 90 segundos): la API tarda en instalar dependencias y migrar al arrancar.
+# Se consulta desde el servidor por la dirección pública (DOMAIN del .env), así se prueba también Caddy. No se usa
+# `docker compose exec ... | grep`: en este servidor compose exec se queda colgado cuando su salida va a un pipe.
 esperar_salud() {
-    local intento
+    local dominio intento
+    dominio="$(grep '^DOMAIN=' .env | cut -d= -f2)"
     for intento in $(seq 1 30); do
-        if dc exec -T api curl -fsS http://localhost:8000/api/v1/health 2>/dev/null | grep -q '"status":"ok"'; then
+        if curl -fsS -m 5 "https://$dominio/api/v1/health" 2>/dev/null | grep -q '"status":"ok"'; then
             return 0
         fi
         sleep 3
