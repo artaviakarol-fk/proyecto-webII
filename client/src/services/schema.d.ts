@@ -532,6 +532,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plataforma/operacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Panel de operación de la plataforma: la salud del sistema, el estado de la cola y los últimos trabajos que
+         *     fallaron. Solo para el superadmin
+         */
+        get: operations["platform.operations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks/pagos/{negocio}": {
         parameters: {
             query?: never;
@@ -1620,6 +1640,8 @@ export interface components {
                 app: "ok";
                 /** @enum {string} */
                 database: "ok" | "unavailable";
+                /** @enum {string} */
+                queue: "unavailable" | "delayed" | "ok";
             };
             checked_at: string;
         };
@@ -1715,6 +1737,28 @@ export interface components {
             abierto_ahora: boolean;
             /** @constant */
             zona_horaria: "America/Costa_Rica";
+        };
+        /** OperationsPanelResource */
+        OperationsPanelResource: {
+            /** @enum {string} */
+            estado: "ok" | "degraded";
+            /** @enum {string} */
+            base_de_datos: "ok" | "unavailable";
+            cola: {
+                /** @enum {string} */
+                estado: "unavailable" | "delayed" | "ok";
+                pendientes: number;
+                fallidas: number;
+                espera_mas_antigua_s: number;
+            };
+            errores_recientes: {
+                id: string;
+                trabajo: string;
+                cola: string;
+                fallo_en: string;
+                mensaje: string;
+            }[];
+            revisado_en: string;
         };
         /**
          * PaySaleRequest
@@ -4018,6 +4062,46 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "platform.operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `OperationsPanelResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OperationsPanelResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
         };
     };
     "billing.payments.webhook": {

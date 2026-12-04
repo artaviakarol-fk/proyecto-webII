@@ -2589,6 +2589,58 @@
                 ]
             }
         },
+        "/plataforma/operacion": {
+            "get": {
+                "operationId": "platform.operations",
+                "summary": "Panel de operaci\u00f3n de la plataforma: la salud del sistema, el estado de la cola y los \u00faltimos trabajos que\nfallaron. Solo para el superadmin",
+                "tags": [
+                    "OperationsPanel"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`OperationsPanelResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OperationsPanelResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "plataforma"
+                ]
+            }
+        },
         "/webhooks/pagos/{negocio}": {
             "post": {
                 "operationId": "billing.payments.webhook",
@@ -7580,11 +7632,20 @@
                                     "ok",
                                     "unavailable"
                                 ]
+                            },
+                            "queue": {
+                                "type": "string",
+                                "enum": [
+                                    "unavailable",
+                                    "delayed",
+                                    "ok"
+                                ]
                             }
                         },
                         "required": [
                             "app",
-                            "database"
+                            "database",
+                            "queue"
                         ]
                     },
                     "checked_at": {
@@ -7873,6 +7934,94 @@
                     "zona_horaria"
                 ],
                 "title": "OpeningHoursResource"
+            },
+            "OperationsPanelResource": {
+                "type": "object",
+                "properties": {
+                    "estado": {
+                        "type": "string",
+                        "enum": [
+                            "ok",
+                            "degraded"
+                        ]
+                    },
+                    "base_de_datos": {
+                        "type": "string",
+                        "enum": [
+                            "ok",
+                            "unavailable"
+                        ]
+                    },
+                    "cola": {
+                        "type": "object",
+                        "properties": {
+                            "estado": {
+                                "type": "string",
+                                "enum": [
+                                    "unavailable",
+                                    "delayed",
+                                    "ok"
+                                ]
+                            },
+                            "pendientes": {
+                                "type": "integer"
+                            },
+                            "fallidas": {
+                                "type": "integer"
+                            },
+                            "espera_mas_antigua_s": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "estado",
+                            "pendientes",
+                            "fallidas",
+                            "espera_mas_antigua_s"
+                        ]
+                    },
+                    "errores_recientes": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "trabajo": {
+                                    "type": "string"
+                                },
+                                "cola": {
+                                    "type": "string"
+                                },
+                                "fallo_en": {
+                                    "type": "string"
+                                },
+                                "mensaje": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "trabajo",
+                                "cola",
+                                "fallo_en",
+                                "mensaje"
+                            ]
+                        }
+                    },
+                    "revisado_en": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "estado",
+                    "base_de_datos",
+                    "cola",
+                    "errores_recientes",
+                    "revisado_en"
+                ],
+                "title": "OperationsPanelResource"
             },
             "PaySaleRequest": {
                 "type": "object",

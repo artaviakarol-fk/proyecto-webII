@@ -180,3 +180,12 @@ export interface Tenant {
   administradores: { nombre: string; correo: string; activo: boolean; debe_cambiar_contrasena: boolean }[]
   servicio: { estado: ServiceStatus | null; vence_el: string | null; dias_restantes: number | null; en_prueba: boolean }
 }
+
+/** The state of the system as the platform sees it: database, queue and the latest failed jobs. */
+export interface OperationsPanel {
+  estado: 'ok' | 'degraded'
+  base_de_datos: 'ok' | 'unavailable'
+  cola: { estado: 'ok' | 'delayed' | 'unavailable'; pendientes: number; fallidas: number; espera_mas_antigua_s: number | null }
+  errores_recientes: { id: string; trabajo: string; cola: string; fallo_en: string; mensaje: string }[]
+  revisado_en: string
+}
