@@ -9,6 +9,7 @@ import type {
   ExpiredUnits,
   FiadoSale,
   GatewayOption,
+  OperationsPanel,
   PaySaleRequest,
   Payment,
   PrepaidPurchase,
@@ -261,3 +262,6 @@ export const setTenantActive = (id: string, activo: boolean) =>
 
 export const registerManualPayment = (id: string, body: { meses: number; metodo: 'efectivo' | 'sinpe'; referencia: string | null }) =>
   request<One<SubscriptionPayment>>('POST', `/plataforma/negocios/${id}/pagos`, { body }).then((r) => r.data)
+
+// Operación (solo superadmin): base de datos, cola y trabajos fallidos.
+export const getOperationsPanel = () => request<One<OperationsPanel>>('GET', '/plataforma/operacion').then((r) => r.data)

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 
+import OperationsCard from '@/components/OperationsCard.vue'
 import PasswordInput from '@/components/PasswordInput.vue'
 import StateBox from '@/components/StateBox.vue'
 import { useAsync } from '@/composables/useAsync'
@@ -187,6 +188,8 @@ async function registerPayment() {
         <p class="muted small">El negocio empieza con 5 días de prueba. Quien lo administra debe cambiar la contraseña al entrar.</p>
       </form>
     </section>
+
+    <OperationsCard />
   </div>
 </template>
 

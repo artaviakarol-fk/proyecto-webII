@@ -18,9 +18,10 @@ final class HealthResource extends JsonResource
     public static $wrap = null;
 
     /**
-     * Expose the health report.
+     * Expose the health report: the application, the database and the queue (`ok`, `delayed` when the worker is
+     * behind, or `unavailable`).
      *
-     * @return array{status: string, checks: array{app: string, database: string}, checked_at: string}
+     * @return array{status: string, checks: array{app: string, database: string, queue: string}, checked_at: string}
      */
     public function toArray(Request $request): array
     {
@@ -29,6 +30,7 @@ final class HealthResource extends JsonResource
             'checks' => [
                 'app' => 'ok',
                 'database' => $this->resource->databaseAvailable ? 'ok' : 'unavailable',
+                'queue' => $this->resource->queueStatus(),
             ],
             'checked_at' => $this->resource->checkedAt->format(DateTimeInterface::ATOM),
         ];
