@@ -68,7 +68,48 @@ Con el dominio del `.env`:
 
 Esa es la **dirección pública** que se entrega.
 
-## Actualizar después de un cambio
+## Despliegue automatizado
+
+Cuando el CI de `main` termina en verde, el workflow `.github/workflows/deploy.yml` entra al VPS por SSH y corre `scripts/desplegar.sh`. Se puede lanzar también a mano desde la pestaña **Actions** (botón *Run workflow*).
+
+El script hace, en este orden:
+
+1. **Respaldo** de la base en `~/respaldos/minisuper-AAAA-MM-DD-HHMM.sql` (se conservan los 10 últimos).
+2. **Código nuevo:** `git fetch`, `git checkout main` y `git merge --ff-only`. Guarda en `~/respaldos/ultimo-commit` la versión que había antes.
+3. **Reconstruye** las imágenes y **recrea la API**, que corre las migraciones al arrancar.
+4. Espera a que `/api/v1/health` diga `"status":"ok"`. Si no lo dice en 90 segundos, **vuelve solo a la versión anterior**.
+5. **Recrea el worker de la cola, el scheduler y Reverb**, para que tomen el código nuevo (ese es el reinicio del worker).
+6. **Recrea Caddy** solo si cambió el `Caddyfile`: el contenedor sigue viendo el archivo viejo aunque git lo haya reemplazado.
+
+Para correrlo a mano en el servidor: `bash scripts/desplegar.sh` (o `bash scripts/desplegar.sh develop` para probar otra rama).
+
+### Secretos del workflow
+
+En GitHub: *Settings > Secrets and variables > Actions > New repository secret*.
+
+| Secreto | Valor |
+|---|---|
+| `VPS_HOST` | La IP del servidor |
+| `VPS_USER` | El usuario de SSH del servidor |
+| `VPS_SSH_KEY` | La llave **privada** de despliegue, completa |
+
+La llave de despliegue es una llave nueva, solo para esto: se crea con `ssh-keygen -t ed25519 -C "despliegue-github" -f despliegue` (sin contraseña), la parte pública (`despliegue.pub`) se agrega a `~/.ssh/authorized_keys` del servidor y la privada se pega en el secreto. Los archivos de la llave no se suben al repositorio ni se comparten por chat.
+
+### Volver a la versión anterior
+
+```bash
+bash scripts/volver-atras.sh
+```
+
+Pone el servidor en el commit que había antes del último despliegue y reconstruye todo. Vuelve **solo el código**: las migraciones que ya corrieron no se deshacen. Para recuperar los datos de antes del despliegue hay un respaldo en `~/respaldos`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T db psql -U postgres -d minisuper < ~/respaldos/minisuper-AAAA-MM-DD-HHMM.sql
+```
+
+(Eso se hace solo para recuperar datos, sobre una base vacía o creada de nuevo: el respaldo trae las tablas completas.)
+
+## Actualizar a mano después de un cambio
 
 ```bash
 cd proyecto-webII

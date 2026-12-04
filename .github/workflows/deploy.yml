@@ -1,0 +1,58 @@
+name: Despliegue
+
+# Cuando el CI de main termina en verde, entra al VPS por SSH y corre scripts/desplegar.sh (respaldo de la base,
+# código nuevo, migraciones, workers recreados y comprobación de /api/v1/health, con retorno a la versión anterior si
+# la salud falla). También se puede lanzar a mano desde la pestaña Actions.
+#
+# Secretos del repositorio (Settings > Secrets and variables > Actions):
+#   VPS_HOST     IP del servidor
+#   VPS_USER     usuario de SSH del servidor
+#   VPS_SSH_KEY  llave privada de despliegue (la pública va en ~/.ssh/authorized_keys del servidor)
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un despliegue a la vez; si llega otro, espera a que termine el que está corriendo.
+concurrency:
+  group: despliegue
+  cancel-in-progress: false
+
+jobs:
+  desplegar:
+    name: Desplegar en el VPS
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Preparar la conexión SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_despliegue
+          chmod 600 ~/.ssh/id_despliegue
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      - name: Desplegar main
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        # Se trae main antes de correr el script, para que el servidor use la versión más reciente del propio script.
+        run: |
+          ssh -i ~/.ssh/id_despliegue "$VPS_USER@$VPS_HOST" \
+            'cd ~/proyecto-webII && git fetch origin main && git checkout main && git merge --ff-only origin/main && bash scripts/desplegar.sh main'
+
+      - name: Comprobar la dirección pública
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          dominio="$(echo "$VPS_HOST" | tr . -).sslip.io"
+          curl -fsS "https://$dominio/api/v1/health" | grep -q '"status":"ok"'
