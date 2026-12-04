@@ -114,6 +114,8 @@ Pruebas del cliente: `npm run type-check`, `npm run lint` y `npm run test:unit -
 
 El sistema se despliega en un VPS con Docker y Caddy (HTTPS automático). La guía paso a paso está en [docs/despliegue.md](docs/despliegue.md).
 
+Después del primer despliegue, cada vez que el CI de `main` termina en verde, el workflow `Despliegue` actualiza el servidor solo (respaldo de la base, migraciones, workers recreados y comprobación de `/api/v1/health`, con vuelta a la versión anterior si falla). El procedimiento, los secretos que necesita y cómo volver atrás están en [docs/despliegue.md](docs/despliegue.md#despliegue-automatizado).
+
 **Sistema desplegado:**
 
 - API: https://15-235-92-245.sslip.io/api/v1
