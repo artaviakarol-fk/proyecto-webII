@@ -1437,6 +1437,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/webhooks/whatsapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Confirm the address when Meta asks for it while the webhook is set up
+         * @description Meta sends the token that was agreed and a challenge; the challenge is answered only when the token is the one
+         *     of the system. 403 otherwise.
+         */
+        get: operations["credit.whatsapp.verify"];
+        put?: never;
+        /**
+         * Receive the messages of the customers
+         * @description The notification is accepted only when it carries the signature that Meta makes with the secret of the app (401
+         *     otherwise). Each message is answered once: Meta may deliver the same one again and it does nothing the second
+         *     time. The answer waits in the queue; Meta always gets 200 once the notification is proved, so it does not insist.
+         */
+        post: operations["credit.whatsapp.receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7041,6 +7068,83 @@ export interface operations {
             };
             /** @description El recurso no existe o pertenece a otro negocio. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "credit.whatsapp.verify": {
+        parameters: {
+            query?: {
+                "hub[verify_token]"?: string;
+                hub_verify_token?: string;
+                "hub[challenge]"?: string;
+                hub_challenge?: string;
+                "hub[mode]"?: string;
+                hub_mode?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "credit.whatsapp.receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -6936,6 +6936,120 @@
                     "comprar"
                 ]
             }
+        },
+        "/webhooks/whatsapp": {
+            "get": {
+                "operationId": "credit.whatsapp.verify",
+                "description": "Meta sends the token that was agreed and a challenge; the challenge is answered only when the token is the one\nof the system. 403 otherwise.",
+                "summary": "Confirm the address when Meta asks for it while the webhook is set up",
+                "tags": [
+                    "WhatsappWebhook"
+                ],
+                "parameters": [
+                    {
+                        "name": "hub[verify_token]",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "hub_verify_token",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "hub[challenge]",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "hub_challenge",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "hub[mode]",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "hub_mode",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": ""
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            },
+            "post": {
+                "operationId": "credit.whatsapp.receive",
+                "description": "The notification is accepted only when it carries the signature that Meta makes with the secret of the app (401\notherwise). Each message is answered once: Meta may deliver the same one again and it does nothing the second\ntime. The answer waits in the queue; Meta always gets 200 once the notification is proved, so it does not insist.",
+                "summary": "Receive the messages of the customers",
+                "tags": [
+                    "WhatsappWebhook"
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
         }
     },
     "components": {
