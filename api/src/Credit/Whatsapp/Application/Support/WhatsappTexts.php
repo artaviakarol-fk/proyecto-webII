@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Credit\Whatsapp\Application\Support;
+
+use Src\Credit\Whatsapp\Application\DTOs\FiadoNotice;
+
+/** The words of the messages. They only say what the customer owes: there are no alerts about the limit. */
+final class WhatsappTexts
+{
+    /** What the customer owes now. */
+    public static function balance(string $name, string $balance): string
+    {
+        if ((float) $balance <= 0) {
+            return "Hola {$name}. No tiene saldo pendiente.";
+        }
+
+        return "Hola {$name}. Su saldo pendiente es ".self::amount($balance).'.';
+    }
+
+    /** The keywords the customer can write. */
+    public static function help(): string
+    {
+        return "Palabras disponibles:\nSALDO: le dice cuánto debe.\nAYUDA: muestra esta lista.";
+    }
+
+    /** The answer to a number that is not registered: it says nothing about any customer. */
+    public static function unknown(): string
+    {
+        return 'Hola. No encontramos este número en el sistema. Si es cliente, pida en la tienda que lo registren.';
+    }
+
+    /**
+     * The values of the template of the automatic notice, in the order its text uses them:
+     * name, what happened ("un abono" or "una compra a fiado"), its amount and the new balance.
+     *
+     * @return list<string>
+     */
+    public static function noticeParameters(string $name, FiadoNotice $notice): array
+    {
+        return [
+            $name,
+            $notice->kind === 'abono' ? 'un abono' : 'una compra a fiado',
+            self::amount($notice->amount),
+            self::amount($notice->balance),
+        ];
+    }
+
+    /** An amount in colones: "₡12 500", or with cents when it has them, "₡12 500,50". */
+    public static function amount(string $decimal): string
+    {
+        $cents = (int) round((float) $decimal * 100);
+
+        if ($cents % 100 === 0) {
+            return '₡'.number_format(intdiv($cents, 100), 0, ',', ' ');
+        }
+
+        return '₡'.number_format($cents / 100, 2, ',', ' ');
+    }
+}

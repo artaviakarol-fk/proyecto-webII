@@ -64,6 +64,26 @@ return [
         'lock_store' => env('GEMINI_LOCK_STORE', 'file'),
     ],
 
+    // Extra #35: WhatsApp con la API Cloud de Meta. Se usa el número de prueba de Meta y un solo negocio.
+    'whatsapp' => [
+        // Token de acceso de la app. Nunca se sube al repositorio.
+        'token' => env('WHATSAPP_TOKEN'),
+        // Secreto de la app de Meta: con él se comprueba la firma X-Hub-Signature-256 de cada notificación.
+        'app_secret' => env('WHATSAPP_APP_SECRET'),
+        // Palabra que se acuerda con Meta al configurar el webhook.
+        'verify_token' => env('WHATSAPP_VERIFY_TOKEN'),
+        // Identificador del número desde el que se escribe.
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        // Negocio al que atiende ese número: solo sus clientes reciben avisos y consultan su saldo.
+        'negocio_id' => env('WHATSAPP_NEGOCIO_ID'),
+        'base_url' => env('WHATSAPP_BASE_URL', 'https://graph.facebook.com/v27.0'),
+        // Plantilla aprobada por Meta del aviso automático y su idioma.
+        'notice_template' => env('WHATSAPP_NOTICE_TEMPLATE', 'aviso_saldo'),
+        'notice_language' => env('WHATSAPP_NOTICE_LANGUAGE', 'es'),
+        // Consultas que un mismo número puede hacer en una hora; las demás no se responden.
+        'queries_per_hour' => (int) env('WHATSAPP_QUERIES_PER_HOUR', 10),
+    ],
+
     // Extra #36: los pedidos a proveedores en el Google Calendar del negocio, con una cuenta de servicio de Google.
     'google_calendar' => [
         // Llave JSON de la cuenta de servicio. Nunca se sube al repositorio: storage/app está en .gitignore.
