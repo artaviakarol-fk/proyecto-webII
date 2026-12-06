@@ -137,22 +137,15 @@ final class WhatsappTest extends TestCase
         $this->assertMetaSent(fn (array $request): bool => str_contains((string) $request['text']['body'], 'SALDO') && str_contains((string) $request['text']['body'], 'AYUDA'));
     }
 
-    /** A number that is not registered gets a generic answer that says nothing of any customer. */
-    public function test_an_unregistered_number_gets_a_generic_answer(): void
+    /** A number that is not registered is not answered, so the number of the negocio does not talk to strangers. */
+    public function test_an_unregistered_number_is_not_answered(): void
     {
         $this->deliver($this->payload([['id' => 'wamid.D1', 'from' => '50670000000', 'text' => 'SALDO']]))->assertNoContent();
 
         $this->runQueuedJobs();
 
-        $this->assertMetaSent(function (array $request): bool {
-            $text = (string) $request['text']['body'];
-
-            return $request['to'] === '50670000000'
-                && ! str_contains($text, 'María')
-                && ! str_contains($text, '₡')
-                && str_contains($text, 'No encontramos este número');
-        });
-        $this->assertSame(['entrante:desconocido:recibido', 'saliente:desconocido:enviado'], $this->logSummary());
+        $this->assertCount(0, $this->meta->sent);
+        $this->assertSame(['entrante:desconocido:ignorado'], $this->logSummary());
     }
 
     /** A customer that was deactivated is treated as an unknown number. */
@@ -163,7 +156,7 @@ final class WhatsappTest extends TestCase
 
         $this->deliver($this->payload([['id' => 'wamid.E1', 'from' => '50683570716', 'text' => 'SALDO']]))->assertNoContent();
 
-        $this->assertSame(['entrante:desconocido:recibido'], array_slice($this->logSummary(), 0, 1));
+        $this->assertSame(['entrante:desconocido:ignorado'], array_slice($this->logSummary(), 0, 1));
     }
 
     /** Each customer sees only their own balance. */
@@ -214,10 +207,6 @@ final class WhatsappTest extends TestCase
 
         Queue::assertPushed(EnviarWhatsApp::class, 2);
         $this->assertSame(2, $this->logCount('entrante', 'ignorado'));
-
-        // Another number is not affected by it.
-        $this->deliver($this->payload([['id' => 'wamid.I5', 'from' => '50670000000', 'text' => 'SALDO']]))->assertNoContent();
-        Queue::assertPushed(EnviarWhatsApp::class, 3);
     }
 
     /** A notification that is not a text of a customer (a read receipt, a photo) is accepted and ignored. */

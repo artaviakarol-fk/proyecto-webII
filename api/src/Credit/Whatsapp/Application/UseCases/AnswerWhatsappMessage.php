@@ -21,7 +21,7 @@ final readonly class AnswerWhatsappMessage
 
     /**
      * Take a message of a customer and leave its answer waiting to be sent; answer the id of that message, or null when
-     * there is nothing to send. A number that is not registered gets a generic answer with no data of any customer. A
+     * there is nothing to send. A number that is not registered is not answered at all: the number of the negocio does not talk to strangers. A
      * message that WhatsApp already delivered is not answered again, and a number that asks too much is not answered.
      */
     public function execute(string $negocioId, IncomingMessage $message, DateTimeImmutable $now): ?string
@@ -36,14 +36,14 @@ final readonly class AnswerWhatsappMessage
             $message->from,
             $customer?->id,
             $limited ? 'limite' : $type,
-            $limited ? 'ignorado' : 'recibido',
+            $limited || $customer === null ? 'ignorado' : 'recibido',
         );
 
-        if (! $stored || $limited) {
+        if (! $stored || $limited || $customer === null) {
             return null;
         }
 
-        return $this->log->queueOutgoing($negocioId, $customer?->id, $message->from, $type);
+        return $this->log->queueOutgoing($negocioId, $customer->id, $message->from, $type);
     }
 
     /** SALDO asks for the balance; anything else from a customer gets the list of keywords. */

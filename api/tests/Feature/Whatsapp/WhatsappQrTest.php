@@ -83,15 +83,14 @@ final class WhatsappQrTest extends TestCase
             && str_contains((string) $message->body, '₡12 500'));
     }
 
-    /** A number that is not a customer gets the generic answer. */
-    public function test_an_unknown_number_gets_the_generic_answer(): void
+    /** A number that is not a customer is not answered. */
+    public function test_an_unknown_number_is_not_answered(): void
     {
         $this->receive('SALDO', from: '50670000000@c.us');
 
         $this->runQueuedJobs();
 
-        WhatsApp::assertSentTo('50670000000@c.us', fn ($message): bool => str_contains((string) $message->body, 'No encontramos este número')
-            && ! str_contains((string) $message->body, 'María'));
+        WhatsApp::assertNothingSent();
     }
 
     /** The same message that arrives twice is answered once. */
@@ -133,7 +132,7 @@ final class WhatsappQrTest extends TestCase
     public function test_the_notice_text_has_its_four_values(): void
     {
         $this->assertSame(
-            'Hola Ana, registramos un abono por ₡2 500. Su saldo pendiente es ₡10 000.',
+            "Hola, Ana. Minisúper Teresita le informa que registramos un abono por ₡2 500.\n\nSu saldo pendiente es de ₡10 000.\n\n¡Gracias por su preferencia!",
             WhatsappTexts::notice(['Ana', 'un abono', '₡2 500', '₡10 000']),
         );
     }

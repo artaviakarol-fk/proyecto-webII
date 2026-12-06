@@ -13,22 +13,22 @@ final class WhatsappTexts
     public static function balance(string $name, string $balance): string
     {
         if ((float) $balance <= 0) {
-            return "Hola {$name}. No tiene saldo pendiente.";
+            return "Hola, {$name}. En Minisúper Teresita le informamos que actualmente no tiene saldo pendiente.\n\n¡Gracias por su preferencia!";
         }
 
-        return "Hola {$name}. Su saldo pendiente es ".self::amount($balance).'.';
+        return "Hola, {$name}. En Minisúper Teresita le informamos que su saldo pendiente es de ".self::amount($balance).".\n\n¡Gracias por su preferencia!";
     }
 
     /** The keywords the customer can write. */
     public static function help(): string
     {
-        return "Palabras disponibles:\nSALDO: le dice cuánto debe.\nAYUDA: muestra esta lista.";
+        return "Minisúper Teresita\n\nPuede escribirnos una de estas palabras:\n• SALDO: le indica cuánto tiene pendiente.\n• AYUDA: muestra esta lista.";
     }
 
     /** The answer to a number that is not registered: it says nothing about any customer. */
     public static function unknown(): string
     {
-        return 'Hola. No encontramos este número en el sistema. Si es cliente, pida en la tienda que lo registren.';
+        return "Hola, le saluda Minisúper Teresita. No encontramos este número en nuestro sistema.\n\nSi es cliente, por favor solicite en la tienda que lo registren. ¡Gracias!";
     }
 
     /**
@@ -56,7 +56,7 @@ final class WhatsappTexts
     {
         [$name, $what, $amount, $balance] = [...$parameters, '', '', '', ''];
 
-        return "Hola {$name}, registramos {$what} por {$amount}. Su saldo pendiente es {$balance}.";
+        return "Hola, {$name}. Minisúper Teresita le informa que registramos {$what} por {$amount}.\n\nSu saldo pendiente es de {$balance}.\n\n¡Gracias por su preferencia!";
     }
 
     /** An amount in colones: "₡12 500", or with cents when it has them, "₡12 500,50". */

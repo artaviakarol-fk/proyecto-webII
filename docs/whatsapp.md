@@ -8,7 +8,7 @@ Un cliente con fiado escribe `SALDO` o `AYUDA` al número de WhatsApp del negoci
 |---|---|
 | `SALDO` | Cuánto debe. Solo el monto, sin alertas del límite de crédito. |
 | `AYUDA` (o cualquier otra cosa) | La lista de palabras disponibles. |
-| Cualquier texto, desde un número que no está registrado | Una respuesta genérica, sin datos de ningún cliente. |
+| Cualquier texto, desde un número que no está registrado | Nada: no se responde a quien no es cliente. |
 
 - El cliente se identifica por su número registrado (se comparan los últimos 8 dígitos, así que `8357-0716` y `50683570716` son el mismo). Solo ve su propio saldo y no puede cambiarlo: el número solo lee.
 - Si el mismo número está en dos clientes del negocio, o el cliente está inactivo, se trata como un número desconocido.
