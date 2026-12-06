@@ -76,7 +76,6 @@ return [
         'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
         // Negocio al que atiende ese número: solo sus clientes reciben avisos y consultan su saldo.
         'negocio_id' => env('WHATSAPP_NEGOCIO_ID'),
-        'base_url' => env('WHATSAPP_BASE_URL', 'https://graph.facebook.com/v27.0'),
         // Plantilla aprobada por Meta del aviso automático y su idioma.
         'notice_template' => env('WHATSAPP_NOTICE_TEMPLATE', 'aviso_saldo'),
         'notice_language' => env('WHATSAPP_NOTICE_LANGUAGE', 'es'),

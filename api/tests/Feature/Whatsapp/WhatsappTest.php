@@ -5,13 +5,12 @@ declare(strict_types=1);
 namespace Tests\Feature\Whatsapp;
 
 use Carbon\CarbonImmutable;
-use Illuminate\Http\Client\Factory as HttpFactory;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Kstmostofa\LaravelWhatsApp\Client\CloudClient;
+use Kstmostofa\LaravelWhatsApp\Exceptions\CloudApiException;
 use RuntimeException;
 use Src\Credit\Customers\Infrastructure\Events\SaldoFiadoActualizado;
 use Src\Credit\Customers\Infrastructure\Persistence\Models\CustomerModel;
@@ -25,6 +24,7 @@ use Src\Inventory\Products\Infrastructure\Persistence\Models\ProductModel;
 use Src\Negocios\Profile\Infrastructure\Persistence\Models\NegocioModel;
 use Src\Shared\Infrastructure\Tenancy\NegocioTransaction;
 use Tests\Support\Factories\SaleFactory;
+use Tests\Support\FakeCloudClient;
 use Tests\Support\RefreshDatabaseAsOwner;
 use Tests\Support\Shared\ScopesQueriesToNegocio;
 use Tests\TestCase;
@@ -46,6 +46,8 @@ final class WhatsappTest extends TestCase
 
     private UserModel $cashier;
 
+    private FakeCloudClient $meta;
+
     private CustomerModel $maria;
 
     /** A negocio with its cashier, a customer who owes 12 500 and WhatsApp configured with the test values. */
@@ -54,7 +56,8 @@ final class WhatsappTest extends TestCase
         parent::setUp();
 
         Queue::fake();
-        Http::fake(['*' => Http::response(['messages' => [['id' => 'wamid.SALIDA']]])]);
+        $this->meta = new FakeCloudClient;
+        $this->app->instance(CloudClient::class, $this->meta);
 
         $this->negocio = NegocioModel::factory()->create();
         $this->cashier = UserModel::factory()->role(Role::Cajero)->create(['negocio_id' => $this->negocio->id]);
@@ -115,7 +118,7 @@ final class WhatsappTest extends TestCase
 
         $this->runQueuedJobs();
 
-        Http::assertSent(fn (Request $request): bool => str_contains((string) $request['text']['body'], 'Doña María Prueba')
+        $this->assertMetaSent(fn (array $request): bool => str_contains((string) $request['text']['body'], 'Doña María Prueba')
             && str_contains((string) $request['text']['body'], '₡12 500')
             && ! str_contains(mb_strtolower((string) $request['text']['body']), 'límite')
             && $request['to'] === '50683570716');
@@ -130,8 +133,8 @@ final class WhatsappTest extends TestCase
 
         $this->runQueuedJobs();
 
-        Http::assertSentCount(2);
-        Http::assertSent(fn (Request $request): bool => str_contains((string) $request['text']['body'], 'SALDO') && str_contains((string) $request['text']['body'], 'AYUDA'));
+        $this->assertCount(2, $this->meta->sent);
+        $this->assertMetaSent(fn (array $request): bool => str_contains((string) $request['text']['body'], 'SALDO') && str_contains((string) $request['text']['body'], 'AYUDA'));
     }
 
     /** A number that is not registered gets a generic answer that says nothing of any customer. */
@@ -141,7 +144,7 @@ final class WhatsappTest extends TestCase
 
         $this->runQueuedJobs();
 
-        Http::assertSent(function (Request $request): bool {
+        $this->assertMetaSent(function (array $request): bool {
             $text = (string) $request['text']['body'];
 
             return $request['to'] === '50670000000'
@@ -172,7 +175,7 @@ final class WhatsappTest extends TestCase
         $this->deliver($this->payload([['id' => 'wamid.F1', 'from' => '50689991111', 'text' => 'SALDO']]))->assertNoContent();
         $this->runQueuedJobs();
 
-        Http::assertSent(fn (Request $request): bool => str_contains((string) $request['text']['body'], 'Don José Prueba')
+        $this->assertMetaSent(fn (array $request): bool => str_contains((string) $request['text']['body'], 'Don José Prueba')
             && str_contains((string) $request['text']['body'], '₡4 300')
             && ! str_contains((string) $request['text']['body'], '12 500')
             && ! str_contains((string) $request['text']['body'], 'María'));
@@ -239,7 +242,7 @@ final class WhatsappTest extends TestCase
         Queue::assertPushed(EnviarWhatsApp::class, fn (EnviarWhatsApp $job): bool => $job->notice !== null && $job->notice->kind === 'cargo');
         $this->runQueuedJobs();
 
-        Http::assertSent(fn (Request $request): bool => $request['type'] === 'template'
+        $this->assertMetaSent(fn (array $request): bool => $request['type'] === 'template'
             && $request['to'] === '50683570716'
             && $request['template']['name'] === 'aviso_saldo'
             && array_column($request['template']['components'][0]['parameters'], 'text') === ['Doña María Prueba', 'una compra a fiado', '₡12 500', '₡12 500']);
@@ -254,7 +257,7 @@ final class WhatsappTest extends TestCase
         event(new SaldoFiadoActualizado($this->negocio->id, $this->maria->id, '10000.00'));
         $this->runQueuedJobs();
 
-        Http::assertSent(fn (Request $request): bool => array_column($request['template']['components'][0]['parameters'] ?? [], 'text') === ['Doña María Prueba', 'un abono', '₡2 500', '₡10 000']);
+        $this->assertMetaSent(fn (array $request): bool => array_column($request['template']['components'][0]['parameters'] ?? [], 'text') === ['Doña María Prueba', 'un abono', '₡2 500', '₡10 000']);
     }
 
     /** No notice goes out for a customer without a number, or for a negocio that WhatsApp does not serve. */
@@ -310,9 +313,7 @@ final class WhatsappTest extends TestCase
     /** When Meta refuses, the job fails so the queue tries again; once it gives up, the log keeps the reason. */
     public function test_a_refusal_of_meta_is_retried_and_then_logged(): void
     {
-        // A new fake: the one of setUp answers first and would say yes.
-        Http::swap(new HttpFactory);
-        Http::fake(['*' => Http::response(['error' => ['code' => 131031, 'message' => 'Business Account locked']], 403)]);
+        $this->meta->refusal = new CloudApiException('Business Account locked', 403, ['code' => 131031, 'message' => 'Business Account locked']);
 
         event(new SaldoFiadoActualizado($this->negocio->id, $this->maria->id, '12500.00'));
         $job = $this->pushed();
@@ -335,7 +336,7 @@ final class WhatsappTest extends TestCase
         $job->handle(app(NegocioTransaction::class), app(SendWhatsappMessage::class));
         $job->handle(app(NegocioTransaction::class), app(SendWhatsappMessage::class));
 
-        Http::assertSentCount(1);
+        $this->assertCount(1, $this->meta->sent);
     }
 
     /** Without the token of Meta nothing is sent, and the log shows why. */
@@ -348,7 +349,7 @@ final class WhatsappTest extends TestCase
 
         $job->failed($this->failureOf($job));
 
-        Http::assertNothingSent();
+        $this->assertSame([], $this->meta->sent);
         $this->assertStringContainsString('WHATSAPP_TOKEN', (string) DB::table('mensajes_whatsapp')->where('direccion', 'saliente')->value('error'));
     }
 
@@ -384,6 +385,16 @@ final class WhatsappTest extends TestCase
         $this->assertInstanceOf(EnviarWhatsApp::class, $job);
 
         return $job;
+    }
+
+    /**
+     * Assert that a message with this body went to Meta.
+     *
+     * @param  callable(array<string, mixed>): bool  $matches
+     */
+    private function assertMetaSent(callable $matches): void
+    {
+        $this->assertNotEmpty(array_filter($this->meta->sent, $matches), 'No message that matches went to Meta.');
     }
 
     /** Run the job and answer what it throws; it fails the test when the job does not fail. */
