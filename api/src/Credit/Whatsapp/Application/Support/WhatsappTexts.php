@@ -47,6 +47,18 @@ final class WhatsappTexts
         ];
     }
 
+    /**
+     * The notice as a plain text, for the channels that have no templates: the same words of the template of Meta.
+     *
+     * @param  list<string>  $parameters  see noticeParameters()
+     */
+    public static function notice(array $parameters): string
+    {
+        [$name, $what, $amount, $balance] = [...$parameters, '', '', '', ''];
+
+        return "Hola {$name}, registramos {$what} por {$amount}. Su saldo pendiente es {$balance}.";
+    }
+
     /** An amount in colones: "₡12 500", or with cents when it has them, "₡12 500,50". */
     public static function amount(string $decimal): string
     {

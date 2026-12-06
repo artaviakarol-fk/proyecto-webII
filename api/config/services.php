@@ -67,6 +67,10 @@ return [
     // Extra #35: WhatsApp con la API Cloud de Meta. Se usa el número de prueba de Meta y un solo negocio.
     'whatsapp' => [
         // Token de acceso de la app. Nunca se sube al repositorio.
+        // Cómo se conecta con WhatsApp: "web" (número vinculado con un código QR, el que se usa) o "cloud" (API de Meta).
+        'driver' => env('WHATSAPP_DRIVER', 'cloud'),
+        // Nombre de la sesión del número vinculado con el código QR.
+        'session' => env('WHATSAPP_SESSION', 'main'),
         'token' => env('WHATSAPP_TOKEN'),
         // Secreto de la app de Meta: con él se comprueba la firma X-Hub-Signature-256 de cada notificación.
         'app_secret' => env('WHATSAPP_APP_SECRET'),
