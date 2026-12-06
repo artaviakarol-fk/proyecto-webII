@@ -8,144 +8,106 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
-use Illuminate\Testing\TestResponse;
 use Kstmostofa\LaravelWhatsApp\Client\CloudClient;
-use Kstmostofa\LaravelWhatsApp\Exceptions\CloudApiException;
+use Kstmostofa\LaravelWhatsApp\Events\Web\MessageReceived;
+use Kstmostofa\LaravelWhatsApp\Facades\WhatsApp;
+use Kstmostofa\LaravelWhatsApp\Testing\WhatsAppFake;
+use Kstmostofa\LaravelWhatsApp\Web\WebClient;
 use RuntimeException;
 use Src\Credit\Customers\Infrastructure\Events\SaldoFiadoActualizado;
 use Src\Credit\Customers\Infrastructure\Persistence\Models\CustomerModel;
 use Src\Credit\Whatsapp\Application\Contracts\WhatsappLog;
+use Src\Credit\Whatsapp\Application\Contracts\WhatsappSender;
+use Src\Credit\Whatsapp\Application\DTOs\OutgoingContent;
 use Src\Credit\Whatsapp\Application\DTOs\OutgoingMessage;
+use Src\Credit\Whatsapp\Application\Support\WhatsappTexts;
 use Src\Credit\Whatsapp\Application\UseCases\SendWhatsappMessage;
 use Src\Credit\Whatsapp\Infrastructure\Jobs\EnviarWhatsApp;
+use Src\Credit\Whatsapp\Infrastructure\Listeners\ReceiveWhatsappWebMessage;
+use Src\Credit\Whatsapp\Infrastructure\Whatsapp\WebQrWhatsappSender;
 use Src\Identity\Users\Domain\ValueObjects\Role;
 use Src\Identity\Users\Infrastructure\Persistence\Models\UserModel;
 use Src\Inventory\Products\Infrastructure\Persistence\Models\ProductModel;
 use Src\Negocios\Profile\Infrastructure\Persistence\Models\NegocioModel;
 use Src\Shared\Infrastructure\Tenancy\NegocioTransaction;
 use Tests\Support\Factories\SaleFactory;
-use Tests\Support\FakeCloudClient;
 use Tests\Support\RefreshDatabaseAsOwner;
 use Tests\Support\Shared\ScopesQueriesToNegocio;
 use Tests\TestCase;
 
 /**
- * Extra #35: a customer with fiado writes SALDO or AYUDA to the WhatsApp number of the negocio and, when a payment or a
- * sale on credit is recorded, gets an automatic notice. Meta is simulated and the customers are fictitious: no test
- * sends a message to a real number.
+ * Extra #35: a customer with fiado writes SALDO or AYUDA to the number of the negocio, linked with a QR code, and gets
+ * the answer; when a payment or a sale on credit is recorded, the notice goes out as a text. The sidecar of the package
+ * is simulated and the customers are fictitious: no test sends a message to a real number.
  */
 final class WhatsappTest extends TestCase
 {
     use RefreshDatabaseAsOwner, ScopesQueriesToNegocio;
 
-    private const string SECRET = 'secreto-de-prueba';
-
-    private const string VERIFY_TOKEN = 'palabra-acordada';
-
     private NegocioModel $negocio;
 
     private UserModel $cashier;
 
-    private FakeCloudClient $meta;
-
     private CustomerModel $maria;
 
-    /** A negocio with its cashier, a customer who owes 12 500 and WhatsApp configured with the test values. */
+    /** A negocio with a customer who owes 12 500, the number linked with a QR code simulated. */
     protected function setUp(): void
     {
         parent::setUp();
 
         Queue::fake();
-        $this->meta = new FakeCloudClient;
-        $this->app->instance(CloudClient::class, $this->meta);
+        WhatsApp::fake();
 
         $this->negocio = NegocioModel::factory()->create();
         $this->cashier = UserModel::factory()->role(Role::Cajero)->create(['negocio_id' => $this->negocio->id]);
-        $this->maria = CustomerModel::factory()->create(['negocio_id' => $this->negocio->id, 'nombre' => 'Doña María Prueba', 'telefono' => '8357-0716']);
+        $this->maria = CustomerModel::factory()->create(['negocio_id' => $this->negocio->id, 'nombre' => 'Doña María Prueba', 'telefono' => '8522-0300']);
         $this->owe($this->maria, '12500.00');
 
         config([
-            'services.whatsapp.token' => 'token-de-prueba',
-            'services.whatsapp.app_secret' => self::SECRET,
-            'services.whatsapp.verify_token' => self::VERIFY_TOKEN,
-            'services.whatsapp.phone_number_id' => '1467950019741243',
+            'services.whatsapp.session' => 'main',
             'services.whatsapp.negocio_id' => $this->negocio->id,
             'services.whatsapp.queries_per_hour' => 10,
         ]);
     }
 
-    /** Meta confirms the address with the agreed word and gets its challenge back. */
-    public function test_meta_confirms_the_webhook_with_the_agreed_word(): void
+    /** The messages go out through the sidecar of the number linked with a QR code. */
+    public function test_the_messages_go_out_through_the_sidecar(): void
     {
-        $this->get('/api/v1/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token='.self::VERIFY_TOKEN.'&hub.challenge=98765')
-            ->assertOk()
-            ->assertSee('98765', false);
+        $this->assertInstanceOf(WebQrWhatsappSender::class, app(WhatsappSender::class));
     }
 
-    /** Another word, or none, gets no challenge. */
-    public function test_a_wrong_word_is_not_confirmed(): void
+    /** A customer writes SALDO and the answer goes back to the same number, with what they owe and nothing else. */
+    public function test_saldo_is_answered_through_the_sidecar(): void
     {
-        $this->get('/api/v1/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=otra&hub.challenge=98765')->assertForbidden();
-        $this->get('/api/v1/webhooks/whatsapp?hub.mode=subscribe&hub.challenge=98765')->assertForbidden();
-    }
-
-    /** A notification without the signature of Meta, or with a wrong one, is rejected and leaves nothing behind. */
-    public function test_a_notification_that_is_not_signed_by_meta_is_rejected(): void
-    {
-        $body = $this->payload([['id' => 'wamid.A1', 'from' => '50683570716', 'text' => 'SALDO']]);
-
-        $this->call('POST', '/api/v1/webhooks/whatsapp', [], [], [], ['CONTENT_TYPE' => 'application/json'], $body)->assertUnauthorized();
-        $this->deliver($body, 'otro-secreto')->assertUnauthorized();
-
-        Queue::assertNothingPushed();
-        $this->assertSame(0, $this->logCount());
-    }
-
-    /** Without the secret of the app configured, nothing is accepted, not even a signature made with an empty secret. */
-    public function test_nothing_is_accepted_without_the_secret(): void
-    {
-        config(['services.whatsapp.app_secret' => '']);
-
-        $this->deliver($this->payload([['id' => 'wamid.A2', 'from' => '50683570716', 'text' => 'SALDO']]), '')->assertUnauthorized();
-
-        Queue::assertNothingPushed();
-    }
-
-    /** SALDO answers what the customer owes, and only that. */
-    public function test_saldo_answers_the_amount_owed(): void
-    {
-        $this->deliver($this->payload([['id' => 'wamid.B1', 'from' => '50683570716', 'text' => 'Saldo']]))->assertNoContent();
+        $this->receive('SALDO');
 
         $this->runQueuedJobs();
 
-        $this->assertMetaSent(fn (array $request): bool => str_contains((string) $request['text']['body'], 'Doña María Prueba')
-            && str_contains((string) $request['text']['body'], '₡12 500')
-            && ! str_contains(mb_strtolower((string) $request['text']['body']), 'límite')
-            && $request['to'] === '50683570716');
-        $this->assertSame(['entrante:saldo:recibido', 'saliente:saldo:enviado'], $this->logSummary());
+        WhatsApp::assertSentTo('50685220300@c.us', fn ($message): bool => $message->isWeb()
+            && str_contains((string) $message->body, 'Doña María Prueba')
+            && str_contains((string) $message->body, '₡12 500'));
+    }
+
+    /** A number that is not a customer is not answered. */
+    public function test_an_unknown_number_is_not_answered(): void
+    {
+        $this->receive('SALDO', from: '50670000000@c.us');
+
+        $this->runQueuedJobs();
+
+        WhatsApp::assertNothingSent();
     }
 
     /** AYUDA lists the keywords, and so does anything else a customer writes. */
     public function test_ayuda_lists_the_keywords(): void
     {
-        $this->deliver($this->payload([['id' => 'wamid.C1', 'from' => '50683570716', 'text' => 'AYUDA']]))->assertNoContent();
-        $this->deliver($this->payload([['id' => 'wamid.C2', 'from' => '50683570716', 'text' => 'hola buenas']]))->assertNoContent();
+        $this->receive('AYUDA');
+        $this->receive('hola buenas');
 
         $this->runQueuedJobs();
 
-        $this->assertCount(2, $this->meta->sent);
-        $this->assertMetaSent(fn (array $request): bool => str_contains((string) $request['text']['body'], 'SALDO') && str_contains((string) $request['text']['body'], 'AYUDA'));
-    }
-
-    /** A number that is not registered is not answered, so the number of the negocio does not talk to strangers. */
-    public function test_an_unregistered_number_is_not_answered(): void
-    {
-        $this->deliver($this->payload([['id' => 'wamid.D1', 'from' => '50670000000', 'text' => 'SALDO']]))->assertNoContent();
-
-        $this->runQueuedJobs();
-
-        $this->assertCount(0, $this->meta->sent);
-        $this->assertSame(['entrante:desconocido:ignorado'], $this->logSummary());
+        WhatsApp::assertSentCount(2);
+        WhatsApp::assertSent(fn ($message): bool => str_contains((string) $message->body, 'SALDO') && str_contains((string) $message->body, 'AYUDA'));
     }
 
     /** A customer that was deactivated is treated as an unknown number. */
@@ -154,9 +116,11 @@ final class WhatsappTest extends TestCase
         $this->scopeQueriesTo($this->negocio->id);
         DB::table('clientes')->where('id', $this->maria->id)->update(['activo' => false]);
 
-        $this->deliver($this->payload([['id' => 'wamid.E1', 'from' => '50683570716', 'text' => 'SALDO']]))->assertNoContent();
+        $this->receive('SALDO');
+        $this->runQueuedJobs();
 
-        $this->assertSame(['entrante:desconocido:ignorado'], array_slice($this->logSummary(), 0, 1));
+        WhatsApp::assertNothingSent();
+        $this->assertSame(['entrante:desconocido:ignorado'], $this->logSummary());
     }
 
     /** Each customer sees only their own balance. */
@@ -165,35 +129,24 @@ final class WhatsappTest extends TestCase
         $jose = CustomerModel::factory()->create(['negocio_id' => $this->negocio->id, 'nombre' => 'Don José Prueba', 'telefono' => '8999-1111']);
         $this->owe($jose, '4300.00');
 
-        $this->deliver($this->payload([['id' => 'wamid.F1', 'from' => '50689991111', 'text' => 'SALDO']]))->assertNoContent();
+        $this->receive('SALDO', from: '50689991111@c.us');
         $this->runQueuedJobs();
 
-        $this->assertMetaSent(fn (array $request): bool => str_contains((string) $request['text']['body'], 'Don José Prueba')
-            && str_contains((string) $request['text']['body'], '₡4 300')
-            && ! str_contains((string) $request['text']['body'], '12 500')
-            && ! str_contains((string) $request['text']['body'], 'María'));
+        WhatsApp::assertSentTo('50689991111@c.us', fn ($message): bool => str_contains((string) $message->body, 'Don José Prueba')
+            && str_contains((string) $message->body, '₡4 300')
+            && ! str_contains((string) $message->body, '12 500')
+            && ! str_contains((string) $message->body, 'María'));
     }
 
-    /** The answer cannot change anything: the balance is the same after asking, and the number only reads. */
+    /** The answer cannot change anything: the balance is the same after asking. */
     public function test_asking_does_not_change_the_balance(): void
     {
-        $this->deliver($this->payload([['id' => 'wamid.G1', 'from' => '50683570716', 'text' => 'SALDO']]))->assertNoContent();
+        $this->receive('SALDO');
         $this->runQueuedJobs();
 
         $this->scopeQueriesTo($this->negocio->id);
         $this->assertSame('12500.00', (string) DB::table('clientes')->where('id', $this->maria->id)->value('saldo_actual'));
-    }
-
-    /** Meta may deliver the same message twice: it is answered once. */
-    public function test_a_message_delivered_twice_is_answered_once(): void
-    {
-        $body = $this->payload([['id' => 'wamid.H1', 'from' => '50683570716', 'text' => 'SALDO']]);
-
-        $this->deliver($body)->assertNoContent();
-        $this->deliver($body)->assertNoContent();
-
-        Queue::assertPushed(EnviarWhatsApp::class, 1);
-        $this->assertSame(1, $this->logCount('entrante'));
+        $this->assertSame(['entrante:saldo:recibido', 'saliente:saldo:enviado'], $this->logSummary());
     }
 
     /** A number that asks too much in an hour is not answered any more. */
@@ -201,41 +154,77 @@ final class WhatsappTest extends TestCase
     {
         config(['services.whatsapp.queries_per_hour' => 2]);
 
-        foreach (['wamid.I1', 'wamid.I2', 'wamid.I3', 'wamid.I4'] as $id) {
-            $this->deliver($this->payload([['id' => $id, 'from' => '50683570716', 'text' => 'SALDO']]))->assertNoContent();
+        foreach (['SALDO', 'SALDO 2', 'SALDO 3', 'SALDO 4'] as $text) {
+            $this->receive($text);
         }
 
         Queue::assertPushed(EnviarWhatsApp::class, 2);
         $this->assertSame(2, $this->logCount('entrante', 'ignorado'));
     }
 
-    /** A notification that is not a text of a customer (a read receipt, a photo) is accepted and ignored. */
-    public function test_what_is_not_a_text_is_ignored(): void
+    /** WhatsApp may hide the number behind an internal id (@lid): the contact of the session tells the real one. */
+    public function test_a_hidden_number_is_found_through_its_contact(): void
     {
-        $body = json_encode(['object' => 'whatsapp_business_account', 'entry' => [['changes' => [['value' => [
-            'statuses' => [['id' => 'wamid.X', 'status' => 'delivered']],
-            'messages' => [['id' => 'wamid.J1', 'from' => '50683570716', 'type' => 'image']],
-        ]]]]]], JSON_THROW_ON_ERROR);
+        $fake = new class extends WhatsAppFake
+        {
+            protected function defaultResponse(string $backend, string $method, string $path): array
+            {
+                return str_contains($path, 'lid')
+                    ? ['id' => ['user' => '50685220300', 'server' => 'c.us']]
+                    : parent::defaultResponse($backend, $method, $path);
+            }
+        };
+        WhatsApp::swap($fake);
+        app()->instance(CloudClient::class, $fake);
+        app()->instance(WebClient::class, $fake->webClient());
 
-        $this->deliver($body)->assertNoContent();
+        $this->receive('SALDO', from: '109694186180684@lid');
+        $this->runQueuedJobs();
+
+        WhatsApp::assertSentTo('50685220300@c.us', fn ($message): bool => str_contains((string) $message->body, '₡12 500'));
+    }
+
+    /** A hidden number that the contact cannot tell is not answered. */
+    public function test_a_hidden_number_without_contact_is_not_answered(): void
+    {
+        $this->receive('SALDO', from: '109694186180684@lid');
 
         Queue::assertNothingPushed();
         $this->assertSame(0, $this->logCount());
     }
 
-    /** A payment or a sale on credit sends the automatic notice with the amount of the movement and the new balance. */
-    public function test_a_movement_sends_the_automatic_notice(): void
+    /** The same message that arrives twice is answered once. */
+    public function test_a_message_delivered_twice_is_answered_once(): void
+    {
+        $this->receive('SALDO');
+        $this->receive('SALDO');
+
+        $this->runQueuedJobs();
+
+        WhatsApp::assertSentCount(1);
+        $this->assertSame(1, $this->logCount('entrante'));
+    }
+
+    /** Groups, the messages the number sent itself, media and empty texts are not answered. */
+    public function test_only_the_texts_of_a_person_are_answered(): void
+    {
+        $this->receive('SALDO', from: '120363000000000000@g.us');
+        $this->receive('SALDO', fromMe: true);
+        $this->receive('SALDO', type: 'image');
+        $this->receive('   ');
+
+        Queue::assertNothingPushed();
+    }
+
+    /** A movement sends the notice as a plain text, with the words of the template. */
+    public function test_a_movement_sends_the_notice_as_a_text(): void
     {
         event(new SaldoFiadoActualizado($this->negocio->id, $this->maria->id, '12500.00'));
 
-        Queue::assertPushed(EnviarWhatsApp::class, fn (EnviarWhatsApp $job): bool => $job->notice !== null && $job->notice->kind === 'cargo');
+        Queue::assertPushed(EnviarWhatsApp::class);
         $this->runQueuedJobs();
 
-        $this->assertMetaSent(fn (array $request): bool => $request['type'] === 'template'
-            && $request['to'] === '50683570716'
-            && $request['template']['name'] === 'aviso_saldo'
-            && array_column($request['template']['components'][0]['parameters'], 'text') === ['Doña María Prueba', 'una compra a fiado', '₡12 500', '₡12 500']);
-        $this->assertSame(['saliente:aviso:enviado'], $this->logSummary());
+        WhatsApp::assertSentTo('50685220300@c.us', fn ($message): bool => $message->body === WhatsappTexts::notice(['Doña María Prueba', 'una compra a fiado', '₡12 500', '₡12 500']));
     }
 
     /** An abono says so, and the notice carries what is left to pay. */
@@ -246,7 +235,8 @@ final class WhatsappTest extends TestCase
         event(new SaldoFiadoActualizado($this->negocio->id, $this->maria->id, '10000.00'));
         $this->runQueuedJobs();
 
-        $this->assertMetaSent(fn (array $request): bool => array_column($request['template']['components'][0]['parameters'] ?? [], 'text') === ['Doña María Prueba', 'un abono', '₡2 500', '₡10 000']);
+        WhatsApp::assertSentTo('50685220300@c.us', fn ($message): bool => $message->body === WhatsappTexts::notice(['Doña María Prueba', 'un abono', '₡2 500', '₡10 000']));
+        $this->assertSame(['saliente:aviso:enviado'], $this->logSummary());
     }
 
     /** No notice goes out for a customer without a number, or for a negocio that WhatsApp does not serve. */
@@ -299,69 +289,96 @@ final class WhatsappTest extends TestCase
         $this->assertTrue(true);
     }
 
-    /** When Meta refuses, the job fails so the queue tries again; once it gives up, the log keeps the reason. */
-    public function test_a_refusal_of_meta_is_retried_and_then_logged(): void
+    /** When the queue gives up, the log keeps the message as failed with its reason. */
+    public function test_a_message_that_cannot_be_sent_is_logged_as_failed(): void
     {
-        $this->meta->refusal = new CloudApiException('Business Account locked', 403, ['code' => 131031, 'message' => 'Business Account locked']);
-
         event(new SaldoFiadoActualizado($this->negocio->id, $this->maria->id, '12500.00'));
         $job = $this->pushed();
 
-        $exception = $this->failureOf($job);
-        $this->assertStringContainsString('131031', $exception->getMessage());
-        $job->failed($exception);
+        $job->failed(new RuntimeException('WhatsApp (QR) no pudo enviar: sidecar caído'));
 
         $this->assertSame(5, $job->tries);
         $this->assertSame(['saliente:aviso:fallido'], $this->logSummary());
-        $this->assertStringContainsString('131031', (string) DB::table('mensajes_whatsapp')->value('error'));
+        $this->assertStringContainsString('sidecar caído', (string) DB::table('mensajes_whatsapp')->value('error'));
     }
 
     /** A message that already left is not sent again when the queue runs its job twice. */
     public function test_a_message_is_sent_only_once(): void
     {
-        $this->deliver($this->payload([['id' => 'wamid.K1', 'from' => '50683570716', 'text' => 'SALDO']]))->assertNoContent();
+        $this->receive('SALDO');
         $job = $this->pushed();
 
         $job->handle(app(NegocioTransaction::class), app(SendWhatsappMessage::class));
         $job->handle(app(NegocioTransaction::class), app(SendWhatsappMessage::class));
 
-        $this->assertCount(1, $this->meta->sent);
+        WhatsApp::assertSentCount(1);
     }
 
-    /** Without the token of Meta nothing is sent, and the log shows why. */
-    public function test_without_the_token_the_message_fails_with_a_reason(): void
+    /** The notice is written from its values, in order. */
+    public function test_the_notice_text_has_its_four_values(): void
     {
-        config(['services.whatsapp.token' => '']);
-
-        $this->deliver($this->payload([['id' => 'wamid.L1', 'from' => '50683570716', 'text' => 'SALDO']]))->assertNoContent();
-        $job = $this->pushed();
-
-        $job->failed($this->failureOf($job));
-
-        $this->assertSame([], $this->meta->sent);
-        $this->assertStringContainsString('WHATSAPP_TOKEN', (string) DB::table('mensajes_whatsapp')->where('direccion', 'saliente')->value('error'));
+        $this->assertSame(
+            "Hola, Ana. Minisúper Teresita le informa que registramos un abono por ₡2 500.\n\nSu saldo pendiente es de ₡10 000.\n\n¡Gracias por su preferencia!",
+            WhatsappTexts::notice(['Ana', 'un abono', '₡2 500', '₡10 000']),
+        );
     }
 
-    /**
-     * The body of a notification of Meta with some texts.
-     *
-     * @param  list<array{id: string, from: string, text: string}>  $texts
-     */
-    private function payload(array $texts): string
+    /** A text goes to the chat of a number given with or without the country code. */
+    public function test_the_sender_writes_to_the_chat_of_the_number(): void
     {
-        return json_encode(['object' => 'whatsapp_business_account', 'entry' => [['id' => '1875301206816810', 'changes' => [['field' => 'messages', 'value' => [
-            'messaging_product' => 'whatsapp',
-            'metadata' => ['display_phone_number' => '15551832891', 'phone_number_id' => '1467950019741243'],
-            'messages' => array_map(fn (array $text): array => ['id' => $text['id'], 'from' => $text['from'], 'type' => 'text', 'text' => ['body' => $text['text']]], $texts),
-        ]]]]]], JSON_THROW_ON_ERROR);
+        $sender = new WebQrWhatsappSender;
+
+        $this->assertNotSame('', $sender->send('8522-0300', OutgoingContent::text('Hola')));
+
+        WhatsApp::assertSentTo('50685220300@c.us', fn ($message): bool => $message->body === 'Hola');
     }
 
-    /** Post a notification with the signature that Meta makes with the secret of the app. */
-    private function deliver(string $body, string $secret = self::SECRET): TestResponse
+    /** The package announces the messages and the system listens to them. */
+    public function test_the_system_listens_to_the_messages_of_the_package(): void
     {
-        $signature = 'sha256='.hash_hmac('sha256', $body, $secret);
+        $this->assertTrue(app('events')->hasListeners(MessageReceived::class));
+    }
 
-        return $this->call('POST', '/api/v1/webhooks/whatsapp', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_HUB_SIGNATURE_256' => $signature], $body);
+    /** Hand the listener a message as the package announces it. */
+    private function receive(string $text, string $from = '50685220300@c.us', bool $fromMe = false, string $type = 'chat'): void
+    {
+        $event = new MessageReceived('main', ['message' => [
+            'id' => 'true_'.md5($from.'|'.$text),
+            'from' => $from,
+            'to' => '50683570716@c.us',
+            'body' => $text,
+            'type' => $type,
+            'fromMe' => $fromMe,
+        ]]);
+
+        app(ReceiveWhatsappWebMessage::class)->handle($event);
+    }
+
+    /** Run, as the worker would, every message that is waiting in the queue. */
+    private function runQueuedJobs(): void
+    {
+        foreach (Queue::pushed(EnviarWhatsApp::class) as $job) {
+            $job->handle(app(NegocioTransaction::class), app(SendWhatsappMessage::class));
+        }
+    }
+
+    /** Charge an amount to the customer, as a sale on fiado does. */
+    private function owe(CustomerModel $customer, string $amount): void
+    {
+        $product = ProductModel::factory()->create(['negocio_id' => $this->negocio->id]);
+        $sale = SaleFactory::new()->for($this->negocio, $this->cashier)->line($product, 1)->create();
+        $this->scopeQueriesTo($this->negocio->id);
+
+        DB::table('movimientos_fiado')->insert([
+            'id' => (string) Str::uuid7(),
+            'negocio_id' => $this->negocio->id,
+            'cliente_id' => $customer->id,
+            'usuario_id' => $this->cashier->id,
+            'tipo' => 'cargo',
+            'monto' => $amount,
+            'venta_id' => $sale,
+            'created_at' => CarbonImmutable::now()->subDay(),
+        ]);
     }
 
     /** The last job that was pushed to the queue. */
@@ -374,40 +391,6 @@ final class WhatsappTest extends TestCase
         $this->assertInstanceOf(EnviarWhatsApp::class, $job);
 
         return $job;
-    }
-
-    /**
-     * Assert that a message with this body went to Meta.
-     *
-     * @param  callable(array<string, mixed>): bool  $matches
-     */
-    private function assertMetaSent(callable $matches): void
-    {
-        $this->assertNotEmpty(array_filter($this->meta->sent, $matches), 'No message that matches went to Meta.');
-    }
-
-    /** Run the job and answer what it throws; it fails the test when the job does not fail. */
-    private function failureOf(EnviarWhatsApp $job): RuntimeException
-    {
-        $failure = null;
-
-        try {
-            $job->handle(app(NegocioTransaction::class), app(SendWhatsappMessage::class));
-        } catch (RuntimeException $exception) {
-            $failure = $exception;
-        }
-
-        $this->assertInstanceOf(RuntimeException::class, $failure, 'The job had to fail so the queue tries again.');
-
-        return $failure;
-    }
-
-    /** Run, as the worker would, every message that is waiting in the queue. */
-    private function runQueuedJobs(): void
-    {
-        foreach (Queue::pushed(EnviarWhatsApp::class) as $job) {
-            $job->handle(app(NegocioTransaction::class), app(SendWhatsappMessage::class));
-        }
     }
 
     /**
@@ -433,25 +416,6 @@ final class WhatsappTest extends TestCase
             ->when($direction !== null, fn ($query) => $query->where('direccion', $direction))
             ->when($status !== null, fn ($query) => $query->where('estado', $status))
             ->count();
-    }
-
-    /** Charge an amount to the customer, as a sale on fiado does. */
-    private function owe(CustomerModel $customer, string $amount): void
-    {
-        $product = ProductModel::factory()->create(['negocio_id' => $this->negocio->id]);
-        $sale = SaleFactory::new()->for($this->negocio, $this->cashier)->line($product, 1)->create();
-        $this->scopeQueriesTo($this->negocio->id);
-
-        DB::table('movimientos_fiado')->insert([
-            'id' => (string) Str::uuid7(),
-            'negocio_id' => $this->negocio->id,
-            'cliente_id' => $customer->id,
-            'usuario_id' => $this->cashier->id,
-            'tipo' => 'cargo',
-            'monto' => $amount,
-            'venta_id' => $sale,
-            'created_at' => CarbonImmutable::now()->subDay(),
-        ]);
     }
 
     /** Take an amount from what the customer owes with an abono: first the abono, then its movement. */

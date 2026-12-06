@@ -40,7 +40,6 @@
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
-        <env name="WHATSAPP_DRIVER" value="cloud"/>
         <env name="WHATSAPP_NEGOCIO_ID" value=""/>
         <env name="GOOGLE_CALENDAR_CREDENTIALS" value=""/>
         <env name="GOOGLE_CALENDAR_CACHE_STORE" value="array"/>

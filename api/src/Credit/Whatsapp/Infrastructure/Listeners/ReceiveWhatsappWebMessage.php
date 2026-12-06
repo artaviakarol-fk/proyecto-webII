@@ -32,8 +32,7 @@ final readonly class ReceiveWhatsappWebMessage
         $from = $event->from();
         $text = $event->body();
 
-        if (config('services.whatsapp.driver') !== 'web'
-            || $event->fromMe()
+        if ($event->fromMe()
             || $event->type() !== 'chat'
             || $from === null || ! (str_ends_with($from, '@c.us') || str_ends_with($from, '@lid'))
             || $text === null || trim($text) === ''
@@ -43,7 +42,6 @@ final readonly class ReceiveWhatsappWebMessage
                 'chat' => $from === null ? null : substr($from, (int) strrpos($from, '@')),
                 'type' => $event->type(),
                 'from_me' => $event->fromMe(),
-                'driver' => config('services.whatsapp.driver'),
                 'negocio_set' => is_string($negocioId) && $negocioId !== '',
             ]);
 

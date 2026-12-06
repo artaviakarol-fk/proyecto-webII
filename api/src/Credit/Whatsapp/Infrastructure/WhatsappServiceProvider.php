@@ -17,7 +17,6 @@ use Src\Credit\Whatsapp\Infrastructure\Listeners\ReceiveWhatsappWebMessage;
 use Src\Credit\Whatsapp\Infrastructure\Listeners\SendFiadoNoticeByWhatsapp;
 use Src\Credit\Whatsapp\Infrastructure\Persistence\DatabaseWhatsappCustomers;
 use Src\Credit\Whatsapp\Infrastructure\Persistence\DatabaseWhatsappLog;
-use Src\Credit\Whatsapp\Infrastructure\Whatsapp\CloudApiWhatsappSender;
 use Src\Credit\Whatsapp\Infrastructure\Whatsapp\WebQrWhatsappSender;
 
 final class WhatsappServiceProvider extends ServiceProvider
@@ -32,14 +31,12 @@ final class WhatsappServiceProvider extends ServiceProvider
         WhatsappLog::class => DatabaseWhatsappLog::class,
     ];
 
-    /** How many questions a number can ask in an hour, and the way messages go out: the number linked with a QR code, or Meta. */
+    /** How many questions a number can ask in an hour, and the way messages go out: the number linked with a QR code. */
     public function register(): void
     {
         $this->app->when(AnswerWhatsappMessage::class)->needs('$queriesPerHour')->giveConfig('services.whatsapp.queries_per_hour');
 
-        $this->app->bind(WhatsappSender::class, fn (): WhatsappSender => config('services.whatsapp.driver') === 'web'
-            ? new WebQrWhatsappSender
-            : new CloudApiWhatsappSender);
+        $this->app->bind(WhatsappSender::class, WebQrWhatsappSender::class);
     }
 
     /** Queue the notice when what a customer owes changes, and answer the texts of the number linked with a QR code. */
