@@ -55,6 +55,17 @@ export type TokenResult = Schemas['TokenResource']
 export type CatalogProduct = Schemas['CatalogProductResource']
 export type Reservation = Schemas['ReservationResource']
 export type PurchaseRequest = Schemas['PurchaseRequest']
+export type TopUp = Schemas['TopUpResource']
+export type PrepaidStatement = Schemas['PrepaidStatementResource']
+export type PrepaidMovement = PrepaidStatement['movimientos'][number]
+export type PrepaidPurchase = Schemas['PrepaidPurchaseResource']
+export type WaitlistEntry = Schemas['WaitlistEntryResource']
+export type SupplierOrder = Schemas['SupplierOrderResource']
+export type Reminder = Schemas['ReminderResource']
+/** The Google Calendar of the negocio for its orders to suppliers (GET /pedidos-proveedor/calendario). */
+export type CalendarLink = Schemas['CalendarLinkResource']
+/** How the day stands for the live board (GET /reportes/tablero). */
+export type LiveBoard = Schemas['LiveBoardResource']
 export type RegisterClienteRequest = Schemas['RegisterClienteRequest']
 
 export type GatewayId = PurchaseRequest['pasarela']
@@ -168,4 +179,13 @@ export interface Tenant {
   creado_el: string
   administradores: { nombre: string; correo: string; activo: boolean; debe_cambiar_contrasena: boolean }[]
   servicio: { estado: ServiceStatus | null; vence_el: string | null; dias_restantes: number | null; en_prueba: boolean }
+}
+
+/** The state of the system as the platform sees it: database, queue and the latest failed jobs. */
+export interface OperationsPanel {
+  estado: 'ok' | 'degraded'
+  base_de_datos: 'ok' | 'unavailable'
+  cola: { estado: 'ok' | 'delayed' | 'unavailable'; pendientes: number; fallidas: number; espera_mas_antigua_s: number | null }
+  errores_recientes: { id: string; trabajo: string; cola: string; fallo_en: string; mensaje: string }[]
+  revisado_en: string
 }

@@ -38,6 +38,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/broadcasting/auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign the permission to listen to a private channel
+         * @description The client of Reverb (Laravel Echo or pusher-js) calls it with the same token of the API, the `socket_id` of
+         *     its connection and the `channel_name`. The rule of the channel in routes/channels.php decides: the staff of the
+         *     negocio gets the signature, anybody else 403. The secret of Reverb signs it and never leaves the server.
+         */
+        post: operations["broadcasting.auth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos-proveedor/calendario": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Google Calendar of the negocio and the account of the system it must be shared with */
+        get: operations["inventory.supplier-orders.calendar.show"];
+        /**
+         * Connect the Google Calendar of the negocio
+         * @description First the calendar is shared with `cuenta_servicio` with the permission "Hacer cambios en los eventos"; Google is
+         *     asked before saving, so a calendar that is not shared gets a 422. The open orders go to the queue and show up in
+         *     the calendar a moment later.
+         */
+        put: operations["inventory.supplier-orders.calendar.update"];
+        post?: never;
+        /** Disconnect the calendar. The events already written stay in Google; the system stops writing there */
+        delete: operations["inventory.supplier-orders.calendar.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/catalogo": {
         parameters: {
             query?: never;
@@ -270,7 +316,7 @@ export interface paths {
         };
         /**
          * Show the income of a day by way of paying
-         * @description Only the administration sees it. It adds the paid sales of the day (efectivo, tarjeta, sinpe_movil and fiado) and
+         * @description Only the administration sees it. It adds the paid sales of the day (efectivo, tarjeta, sinpe_movil, fiado and saldo) and
          *     counts them; it has no cash count and no missing or extra money.
          */
         get: operations["reports.daily-closing"];
@@ -408,6 +454,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reportes/tablero": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How the day stands, for the live board of the administration
+         * @description The board reads this when it opens and again when Reverb announces a change on the private channel
+         *     `negocio.{id}`: venta.cobrada, venta.anulada, stock.actualizado, fiado.actualizado, reserva.creada and
+         *     reserva.cancelada.
+         */
+        get: operations["reports.live-board"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plataforma/negocios/{negocio}/pagos": {
         parameters: {
             query?: never;
@@ -464,6 +532,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plataforma/operacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Panel de operación de la plataforma: la salud del sistema, el estado de la cola y los últimos trabajos que
+         *     fallaron. Solo para el superadmin
+         */
+        get: operations["platform.operations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks/pagos/{negocio}": {
         parameters: {
             query?: never;
@@ -504,6 +592,44 @@ export interface paths {
          *     about a payment; 401 when it is not proved to come from the provider.
          */
         post: operations["billing.payments.webhook.provider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saldo-prepago/recargas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Load cash into the prepaid balance of a cliente
+         * @description The cliente pays at the register and the cashier loads the amount, finding the cliente by the email of its
+         *     account. An email that is not an active cliente of the negocio answers 404.
+         */
+        post: operations["credit.prepaid.top-ups.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saldo-prepago": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The prepaid balance of the cliente of the token and its latest 20 movements */
+        get: operations["credit.prepaid.show"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -632,6 +758,28 @@ export interface paths {
          *     while it is pending (SINPE Móvil, PayPal) its `venta_id` is used to ask how it stands.
          */
         post: operations["sales.purchases.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/saldo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buy what the cliente reserved and pay it with its prepaid balance
+         * @description The reservas become a sale that is paid on the spot with the balance, all or nothing: if the balance does not
+         *     cover the total it answers 409 and the reservas stay active, so the cliente can pay with ONVO or PayPal instead.
+         *     Two purchases of the same cliente at the same time never leave the balance below zero.
+         */
+        post: operations["sales.purchases.balance.store"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1034,6 +1182,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pedidos-proveedor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The scheduled orders, the next delivery first; `todos=1` adds the received and cancelled ones */
+        get: operations["inventory.supplier-orders.index"];
+        put?: never;
+        /**
+         * Schedule an order to a supplier
+         * @description The system reminds the administration the day before and the same day, at 7 a. m., both for ordering and for
+         *     the delivery; each reminder is a job in the queue. The system never places the order itself.
+         */
+        post: operations["inventory.supplier-orders.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos-proveedor/{pedido}/recibido": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The delivery arrived; the reminders that have not gone out are discarded */
+        post: operations["inventory.supplier-orders.receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos-proveedor/{pedido}/cancelar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The order will not be placed; the reminders that have not gone out are discarded */
+        post: operations["inventory.supplier-orders.cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recordatorios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The reminders that went out, the newest first; `no_leidos=1` keeps only the new ones */
+        get: operations["inventory.supplier-orders.reminders.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recordatorios/{recordatorio}/leido": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a reminder as read */
+        post: operations["inventory.supplier-orders.reminders.read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plataforma/negocios": {
         parameters: {
             query?: never;
@@ -1159,10 +1397,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lista-espera": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The lines the cliente is in, with its position or its offer */
+        get: operations["inventory.waitlist.index"];
+        put?: never;
+        /**
+         * Join the line of a sold-out product
+         * @description A product that still has units answers 409 (it is reserved directly), and so does a second place in the same
+         *     line. When units arrive, the first one in line gets them held as a reserva for 15 minutes; if it does not pay,
+         *     they go to the next one.
+         */
+        post: operations["inventory.waitlist.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lista-espera/{lugar}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Leave a line; if the cliente had an offer, its units go at once to the next one */
+        delete: operations["inventory.waitlist.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CalendarLinkResource */
+        CalendarLinkResource: {
+            calendario_id: string | null;
+            cuenta_servicio: string | null;
+            disponible: boolean;
+        };
         /** CatalogProductResource */
         CatalogProductResource: {
             id: string;
@@ -1279,8 +1563,13 @@ export interface components {
                 tarjeta: number;
                 sinpe_movil: number;
                 fiado: number;
+                saldo: number;
             };
             total: number;
+            recargas_saldo: {
+                cantidad: number;
+                total: number;
+            };
         };
         /**
          * DraftSaleRequest
@@ -1351,6 +1640,8 @@ export interface components {
                 app: "ok";
                 /** @enum {string} */
                 database: "ok" | "unavailable";
+                /** @enum {string} */
+                queue: "unavailable" | "delayed" | "ok";
             };
             checked_at: string;
         };
@@ -1360,6 +1651,48 @@ export interface components {
             correo: string;
             contrasena: string;
             dispositivo: string;
+        };
+        /**
+         * JoinWaitlistRequest
+         * @description The product the cliente waits for and how many units it wants.
+         */
+        JoinWaitlistRequest: {
+            /**
+             * Format: uuid
+             * @description Producto agotado que el cliente espera.
+             */
+            producto_id: string;
+            /** @description Unidades que quiere; si llegan menos, se le ofrecen las que haya. De 1 a 100, 1 si no se indica. */
+            cantidad?: number;
+        };
+        /**
+         * LinkCalendarRequest
+         * @description The Google Calendar to connect: its "ID del calendario", from "Integrar el calendario" in its settings.
+         */
+        LinkCalendarRequest: {
+            /** @description Por ejemplo f92635...@group.calendar.google.com, o el correo de Gmail para el calendario principal. */
+            calendario_id: string;
+        };
+        /** LiveBoardResource */
+        LiveBoardResource: {
+            fecha: string;
+            ventas_cobradas: number;
+            total_ventas: number;
+            reservas_activas: number;
+            fiado_pendiente: number;
+            ultimas_ventas: {
+                venta_id: string;
+                estado: string;
+                total: number;
+                metodo_pago: string;
+                cajero: string;
+                momento: string;
+            }[];
+            stock_bajo: {
+                producto_id: string;
+                nombre: string;
+                disponible: number;
+            }[];
         };
         /** ManualPaymentRequest */
         ManualPaymentRequest: {
@@ -1404,6 +1737,28 @@ export interface components {
             abierto_ahora: boolean;
             /** @constant */
             zona_horaria: "America/Costa_Rica";
+        };
+        /** OperationsPanelResource */
+        OperationsPanelResource: {
+            /** @enum {string} */
+            estado: "ok" | "degraded";
+            /** @enum {string} */
+            base_de_datos: "ok" | "unavailable";
+            cola: {
+                /** @enum {string} */
+                estado: "unavailable" | "delayed" | "ok";
+                pendientes: number;
+                fallidas: number;
+                espera_mas_antigua_s: number;
+            };
+            errores_recientes: {
+                id: string;
+                trabajo: string;
+                cola: string;
+                fallo_en: string;
+                mensaje: string;
+            }[];
+            revisado_en: string;
         };
         /**
          * PaySaleRequest
@@ -1467,6 +1822,27 @@ export interface components {
          * @enum {string}
          */
         Permission: "administrar" | "caja" | "inventario";
+        /** PrepaidPurchaseResource */
+        PrepaidPurchaseResource: {
+            venta_id: string;
+            /** @constant */
+            estado: "cobrada";
+            /** @constant */
+            metodo_pago: "saldo";
+            total: number;
+            saldo_restante: number;
+        };
+        /** PrepaidStatementResource */
+        PrepaidStatementResource: {
+            saldo: number;
+            movimientos: {
+                id: string;
+                tipo: string;
+                monto: number;
+                venta_id: string | null;
+                fecha: string;
+            }[];
+        };
         /**
          * Problema
          * @description Documento de problema (RFC 9457, `application/problem+json`).
@@ -1526,6 +1902,14 @@ export interface components {
             /** @enum {string} */
             pasarela: "onvo" | "paypal";
             metodo_proveedor_id?: string | null;
+            cedula_comprador?: string | null;
+        };
+        /**
+         * PurchaseWithBalanceRequest
+         * @description A purchase paid with the prepaid balance needs nothing else, except the id number of the buyer for liquor.
+         */
+        PurchaseWithBalanceRequest: {
+            /** @description Cédula de quien compra; obligatoria si lo reservado incluye licor. */
             cedula_comprador?: string | null;
         };
         /** ReceiptResource */
@@ -1608,6 +1992,18 @@ export interface components {
                 cantidad: number;
                 costo_unitario: number;
             }[];
+        };
+        /** ReminderResource */
+        ReminderResource: {
+            id: string;
+            pedido_id: string;
+            proveedor: string;
+            detalle: string | null;
+            tipo: string;
+            anticipacion: string;
+            fecha: string;
+            enviado_en: string;
+            leido_en: string | null;
         };
         /** ReplaceOpeningHoursRequest */
         ReplaceOpeningHoursRequest: {
@@ -1749,6 +2145,26 @@ export interface components {
             permisos: components["schemas"]["Permission"][];
         };
         /**
+         * ScheduleSupplierOrderRequest
+         * @description An order to a supplier: who, what, the day to order and the day of the delivery.
+         */
+        ScheduleSupplierOrderRequest: {
+            /** @description Proveedor, por ejemplo "Dos Pinos". */
+            proveedor: string;
+            /** @description Qué se va a pedir (opcional). */
+            detalle?: string | null;
+            /**
+             * Format: date
+             * @description Día en que hay que hacer el pedido (AAAA-MM-DD), de hoy en adelante.
+             */
+            fecha_pedido: string;
+            /**
+             * Format: date
+             * @description Día en que llega la entrega (AAAA-MM-DD), el mismo día del pedido o después.
+             */
+            fecha_entrega: string;
+        };
+        /**
          * SellOnFiadoRequest
          * @description The customer an open sale is charged to.
          */
@@ -1819,6 +2235,24 @@ export interface components {
             aviso: string | null;
             pagos: unknown[];
         };
+        /** SupplierOrderResource */
+        SupplierOrderResource: {
+            id: string;
+            proveedor: string;
+            detalle: string | null;
+            fecha_pedido: string;
+            fecha_entrega: string;
+            /** @description programado, recibido o cancelado. */
+            estado: string;
+            recordatorios: {
+                tipo: string;
+                anticipacion: string;
+                programado_para: string;
+                estado: string;
+            }[];
+            /** @description sin_calendario, pendiente (espera la cola), sincronizado o fallido: cómo va en el Google Calendar del negocio. */
+            calendario: string;
+        };
         /** TenantResource */
         TenantResource: {
             id: string;
@@ -1842,6 +2276,32 @@ export interface components {
             abilities: string[];
             debe_cambiar_contrasena: boolean;
         };
+        /**
+         * TopUpRequest
+         * @description A recarga: the email of the cliente and the amount it paid in cash.
+         */
+        TopUpRequest: {
+            /**
+             * Format: email
+             * @description Correo de la cuenta del cliente que recarga.
+             */
+            correo: string;
+            /** @description Monto en colones que el cliente entregó en efectivo; de ₡100 a ₡500 000 por recarga. */
+            monto: number;
+        };
+        /** TopUpResource */
+        TopUpResource: {
+            id: string;
+            cliente: {
+                id: string;
+                nombre: string;
+                correo: string;
+            };
+            monto: number;
+            saldo_anterior: number;
+            saldo: number;
+            fecha: string;
+        };
         /** UpdateTenantRequest */
         UpdateTenantRequest: {
             /**
@@ -1861,8 +2321,34 @@ export interface components {
              */
             imagen: string;
         };
+        /** WaitlistEntryResource */
+        WaitlistEntryResource: {
+            id: string;
+            producto: {
+                id: string;
+                nombre: string;
+            };
+            cantidad: number;
+            estado: string;
+            posicion: number | null;
+            cantidad_ofrecida: number | null;
+            oferta_expira_en: string | null;
+            fecha: string;
+        };
     };
     responses: {
+        /** @description Unauthenticated */
+        AuthenticationException: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description Error overview. */
+                    message: string;
+                };
+            };
+        };
         /** @description Validation error */
         ValidationException: {
             headers: {
@@ -1876,18 +2362,6 @@ export interface components {
                     errors: {
                         [key: string]: string[];
                     };
-                };
-            };
-        };
-        /** @description Unauthenticated */
-        AuthenticationException: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": {
-                    /** @description Error overview. */
-                    message: string;
                 };
             };
         };
@@ -1971,6 +2445,166 @@ export interface operations {
             };
             /** @description El recurso no existe o pertenece a otro negocio. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "broadcasting.auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        auth: string;
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.supplier-orders.calendar.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `CalendarLinkResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CalendarLinkResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.supplier-orders.calendar.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkCalendarRequest"];
+            };
+        };
+        responses: {
+            /** @description `CalendarLinkResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CalendarLinkResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "inventory.supplier-orders.calendar.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3166,6 +3800,46 @@ export interface operations {
             };
         };
     };
+    "reports.live-board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `LiveBoardResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["LiveBoardResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     "platform.payments.store": {
         parameters: {
             query?: never;
@@ -3390,6 +4064,46 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "platform.operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `OperationsPanelResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OperationsPanelResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     "billing.payments.webhook": {
         parameters: {
             query?: never;
@@ -3482,6 +4196,91 @@ export interface operations {
             };
             /** @description El recurso no existe o pertenece a otro negocio. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "credit.prepaid.top-ups.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopUpRequest"];
+            };
+        };
+        responses: {
+            /** @description `TopUpResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["TopUpResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "credit.prepaid.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `PrepaidStatementResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PrepaidStatementResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4054,6 +4853,51 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["PaymentResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "sales.purchases.balance.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PurchaseWithBalanceRequest"];
+            };
+        };
+        responses: {
+            /** @description `PrepaidPurchaseResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PrepaidPurchaseResource"];
                     };
                 };
             };
@@ -5420,6 +6264,284 @@ export interface operations {
             };
         };
     };
+    "inventory.supplier-orders.index": {
+        parameters: {
+            query?: {
+                todos?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `SupplierOrderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SupplierOrderResource"][];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.supplier-orders.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleSupplierOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description `SupplierOrderResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SupplierOrderResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "inventory.supplier-orders.receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pedido: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `SupplierOrderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SupplierOrderResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description El recurso no existe o pertenece a otro negocio. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.supplier-orders.cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pedido: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `SupplierOrderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SupplierOrderResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description El recurso no existe o pertenece a otro negocio. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.supplier-orders.reminders.index": {
+        parameters: {
+            query?: {
+                no_leidos?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `ReminderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ReminderResource"][];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.supplier-orders.reminders.read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recordatorio: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description El recurso no existe o pertenece a otro negocio. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     "platform.negocios.index": {
         parameters: {
             query?: {
@@ -5787,6 +6909,138 @@ export interface operations {
             };
             /** @description No autenticado: falta el token o no es válido. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.waitlist.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `WaitlistEntryResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["WaitlistEntryResource"][];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "inventory.waitlist.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinWaitlistRequest"];
+            };
+        };
+        responses: {
+            /** @description `WaitlistEntryResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["WaitlistEntryResource"];
+                    };
+                };
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "inventory.waitlist.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lugar: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado: falta el token o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description La cuenta no tiene el permiso (ability) que pide este endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description El recurso no existe o pertenece a otro negocio. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

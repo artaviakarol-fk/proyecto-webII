@@ -22,7 +22,8 @@ const busy = ref(false)
 const message = ref<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
 function choose(customer: Customer) {
-  selected.value = customer
+  // A second click on the customer that is already open closes its panel.
+  selected.value = selected.value?.id === customer.id ? null : customer
   abono.value = null
   ampliacion.value = null
   motivo.value = ''
@@ -90,7 +91,7 @@ onMounted(customers.run)
       >
         <table>
           <thead>
-            <tr><th>Cliente</th><th>Debe</th><th>Límite</th><th>Disponible</th><th></th></tr>
+            <tr><th>Cliente</th><th class="num">Debe</th><th class="num">Límite</th><th class="num">Disponible</th><th></th></tr>
           </thead>
           <tbody>
             <tr v-for="c in customersPager.visible.value" :key="c.id" :class="{ selected: selected?.id === c.id }">
@@ -98,10 +99,10 @@ onMounted(customers.run)
                 {{ c.nombre }}
                 <span v-if="!c.activo" class="chip">Inactivo</span>
               </td>
-              <td>{{ formatMoney(c.saldo_actual) }}</td>
-              <td>{{ formatMoney(c.limite_efectivo) }}</td>
-              <td>{{ formatMoney(c.disponible) }}</td>
-              <td><button type="button" @click="choose(c)">Gestionar</button></td>
+              <td class="num">{{ formatMoney(c.saldo_actual) }}</td>
+              <td class="num">{{ formatMoney(c.limite_efectivo) }}</td>
+              <td class="num">{{ formatMoney(c.disponible) }}</td>
+              <td><button type="button" @click="choose(c)">{{ selected?.id === c.id ? 'Cerrar' : 'Gestionar' }}</button></td>
             </tr>
           </tbody>
         </table>
@@ -156,7 +157,8 @@ onMounted(customers.run)
 </template>
 
 <style scoped>
-.fiado { display: grid; grid-template-columns: 1fr 340px; gap: 1rem; align-items: start; }
+.fiado { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1rem; align-items: start; }
+.fiado:not(:has(> aside)) { grid-template-columns: minmax(0, 1fr); }
 .search { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
 .search input { flex: 1; }
 table { border-collapse: collapse; width: 100%; }

@@ -8,7 +8,13 @@ import PagoView from '@/views/PagoView.vue'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyFn = (...args: any[]) => any
 
-const api = vi.hoisted(() => ({ listGateways: vi.fn<AnyFn>(), listReservations: vi.fn<AnyFn>(), buy: vi.fn<AnyFn>() }))
+const api = vi.hoisted(() => ({
+  listGateways: vi.fn<AnyFn>(),
+  listReservations: vi.fn<AnyFn>(),
+  buy: vi.fn<AnyFn>(),
+  getPrepaidStatement: vi.fn<AnyFn>(),
+  buyWithBalance: vi.fn<AnyFn>(),
+}))
 const nav = vi.hoisted(() => ({ goTo: vi.fn<AnyFn>(), set: vi.fn<AnyFn>() }))
 const push = vi.hoisted(() => vi.fn<AnyFn>())
 vi.mock('@/services/api', () => api)
@@ -24,6 +30,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
   api.listReservations.mockResolvedValue({ data: [reservation], total: 1200 })
+  api.getPrepaidStatement.mockResolvedValue({ saldo: 0, movimientos: [] })
 })
 
 describe('PagoView', () => {
@@ -64,5 +71,48 @@ describe('PagoView', () => {
     const w = mount(PagoView)
     await flushPromises()
     expect(w.text()).toContain('No tiene productos en su compra')
+  })
+
+  it('chooses the balance first when it covers the order and pays with it on the spot', async () => {
+    api.listGateways.mockResolvedValue([paypal])
+    api.getPrepaidStatement.mockResolvedValue({ saldo: 5000, movimientos: [] })
+    api.buyWithBalance.mockResolvedValue({ venta_id: 's2', estado: 'cobrada', metodo_pago: 'saldo', total: 1200, saldo_restante: 3800 })
+    const w = mount(PagoView)
+    await flushPromises()
+    expect(w.text()).toContain('Mi saldo')
+    expect(w.text()).toContain('Le quedará')
+    await w.find('form.form').trigger('submit')
+    await flushPromises()
+    expect(api.buyWithBalance).toHaveBeenCalledWith(null)
+    expect(api.buy).not.toHaveBeenCalled()
+    expect(nav.set).toHaveBeenCalledWith('s2')
+    expect(w.text()).toContain('Compra pagada con su saldo')
+    expect(w.text()).toContain('Le queda')
+  })
+
+  it('does not offer the balance when it does not cover the order', async () => {
+    api.listGateways.mockResolvedValue([paypal])
+    api.getPrepaidStatement.mockResolvedValue({ saldo: 500, movimientos: [] })
+    const w = mount(PagoView)
+    await flushPromises()
+    const option = w.findAll('button.opt').find((b) => b.text().includes('Mi saldo'))
+    expect(option?.attributes('disabled')).toBeDefined()
+    expect(w.text()).toContain('no alcanza para este pedido')
+    await w.find('form.form').trigger('submit')
+    await flushPromises()
+    expect(api.buyWithBalance).not.toHaveBeenCalled()
+    expect(api.buy).toHaveBeenCalled()
+  })
+
+  it('shows the message of the API when the balance is refused', async () => {
+    api.listGateways.mockResolvedValue([paypal])
+    api.getPrepaidStatement.mockResolvedValue({ saldo: 5000, movimientos: [] })
+    api.buyWithBalance.mockRejectedValue(new Error('Su saldo de ₡1 000 no alcanza para la compra de ₡1 200.'))
+    const w = mount(PagoView)
+    await flushPromises()
+    await w.find('form.form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('no alcanza para la compra')
+    expect(w.text()).not.toContain('Compra pagada con su saldo')
   })
 })

@@ -17,6 +17,7 @@ const methods = computed(() => {
         { label: 'Tarjeta', value: totals.tarjeta },
         { label: 'SINPE Móvil', value: totals.sinpe_movil },
         { label: 'Fiado', value: totals.fiado },
+        { label: 'Saldo prepagado', value: totals.saldo },
       ]
     : []
 })
@@ -32,8 +33,8 @@ watch(fecha, run)
     <StateBox
       :loading="loading"
       :error="error"
-      :empty="data?.cantidad_ventas === 0"
-      empty-text="No hubo ventas en esta fecha."
+      :empty="data?.cantidad_ventas === 0 && data?.recargas_saldo.cantidad === 0"
+      empty-text="No hubo ventas ni recargas en esta fecha."
       @retry="run"
     >
       <div v-if="data">
@@ -50,6 +51,15 @@ watch(fecha, run)
             </tr>
           </tbody>
         </table>
+        <table class="aparte" aria-label="Efectivo de recargas">
+          <tbody>
+            <tr>
+              <th>Recargas de saldo ({{ data.recargas_saldo.cantidad }})</th>
+              <td>{{ formatMoney(data.recargas_saldo.total) }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="muted nota">Las recargas son efectivo que entró a la caja, pero no son ventas: no suman al total.</p>
       </div>
     </StateBox>
   </section>
@@ -60,4 +70,6 @@ table { border-collapse: collapse; min-width: 320px; margin-top: 0.5rem; }
 th { text-align: left; padding: 0.4rem 1rem 0.4rem 0; }
 td { text-align: right; }
 .total { border-top: 2px solid var(--border); font-weight: 700; }
+.aparte { margin-top: 1rem; }
+.nota { font-size: 0.85rem; margin-top: 0.25rem; }
 </style>

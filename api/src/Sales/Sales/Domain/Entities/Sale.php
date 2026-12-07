@@ -21,8 +21,11 @@ final class Sale
     /** The way of closing a sale that charges its total to what a customer owes. */
     public const string FIADO = 'fiado';
 
-    /** The ways a sale can be paid: in cash at the register, through a payment provider or on fiado. */
-    public const array PAYMENT_METHODS = [self::CASH, 'tarjeta', 'sinpe_movil', self::FIADO];
+    /** The way of paying that takes the total from the prepaid balance of the cliente who bought. */
+    public const string PREPAID = 'saldo';
+
+    /** The ways a sale can be paid: in cash at the register, through a payment provider, on fiado or with the balance. */
+    public const array PAYMENT_METHODS = [self::CASH, 'tarjeta', 'sinpe_movil', self::FIADO, self::PREPAID];
 
     /** The ways of paying that a payment provider can take, or that the register can record with a reference. */
     public const array REFERENCED_METHODS = ['tarjeta', 'sinpe_movil'];
@@ -132,10 +135,26 @@ final class Sale
         $this->paymentReference = $reference;
     }
 
+    /**
+     * The products the sale takes units of, so the screens can show their new stock.
+     *
+     * @return list<string>
+     */
+    public function productIds(): array
+    {
+        return array_map(fn (SaleLine $line): string => $line->productId->value, $this->lines);
+    }
+
     /** Tell whether the sale was closed on fiado, so its total is part of what a customer owes. */
     public function isOnFiado(): bool
     {
         return $this->status === SaleStatus::Paid && $this->paymentMethod === self::FIADO;
+    }
+
+    /** Tell whether the sale was paid with the prepaid balance, so cancelling it gives the total back to the cliente. */
+    public function isPaidWithBalance(): bool
+    {
+        return $this->status === SaleStatus::Paid && $this->paymentMethod === self::PREPAID;
     }
 
     /** Cancel an open or paid sale; its units go back to the stock. */

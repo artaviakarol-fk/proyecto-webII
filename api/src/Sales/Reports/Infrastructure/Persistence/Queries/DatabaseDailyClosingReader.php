@@ -40,4 +40,23 @@ final readonly class DatabaseDailyClosingReader implements DailyClosingReader
 
         return $collected;
     }
+
+    /** Add the recargas of prepaid balance of the negocio made on the day of the negocio. */
+    public function topUpsOn(NegocioId $negocioId, DateTimeImmutable $day): array
+    {
+        $start = CarbonImmutable::instance($day)->startOfDay();
+
+        $row = DB::table('movimientos_prepago')
+            ->where('negocio_id', $negocioId->value)
+            ->where('tipo', 'recarga')
+            ->where('created_at', '>=', $start)
+            ->where('created_at', '<', $start->addDay())
+            ->selectRaw('count(*) as cantidad, coalesce(sum(monto), 0) as total')
+            ->first();
+
+        return [
+            'count' => (int) ($row->cantidad ?? 0),
+            'total' => Money::fromDecimal((string) ($row->total ?? '0')),
+        ];
+    }
 }

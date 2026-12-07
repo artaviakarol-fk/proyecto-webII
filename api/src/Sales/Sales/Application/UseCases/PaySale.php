@@ -9,6 +9,7 @@ use Src\Sales\Sales\Domain\Contracts\SaleRepository;
 use Src\Sales\Sales\Domain\Entities\Sale;
 use Src\Sales\Sales\Domain\Exceptions\SaleNotFoundException;
 use Src\Sales\Sales\Domain\ValueObjects\SaleId;
+use Src\Shared\Domain\Contracts\LiveBoard;
 use Src\Shared\Domain\Contracts\NegocioContext;
 use Src\Shared\Domain\Contracts\TransactionRunner;
 
@@ -20,6 +21,7 @@ final readonly class PaySale
         private TransactionRunner $transaction,
         private SaleRepository $sales,
         private GetSale $getSale,
+        private LiveBoard $board,
     ) {}
 
     /**
@@ -35,6 +37,7 @@ final readonly class PaySale
             $sale = $this->sales->findForUpdate(new SaleId($saleId), $negocioId) ?? throw SaleNotFoundException::create();
             $sale->pay($method, $reference);
             $this->sales->save($sale);
+            $this->board->publish($negocioId, 'venta.cobrada', ['venta_id' => $sale->id->value, 'total' => (float) $sale->total()->toDecimal(), 'metodo_pago' => $method]);
         });
 
         return $this->getSale->execute($saleId);

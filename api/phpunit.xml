@@ -30,13 +30,19 @@
         <env name="APP_URL" value="http://localhost"/>
         <env name="APP_LOCALE" value="es"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
-        <env name="BROADCAST_CONNECTION" value="null"/>
+        <env name="BROADCAST_CONNECTION" value="reverb"/>
+        <env name="REVERB_APP_ID" value="1"/>
+        <env name="REVERB_APP_KEY" value="clave-de-prueba"/>
+        <env name="REVERB_APP_SECRET" value="secreto-de-prueba"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="DB_CONNECTION" value="pgsql"/>
         <env name="DB_DATABASE" value="minisuper_testing"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="WHATSAPP_NEGOCIO_ID" value=""/>
+        <env name="GOOGLE_CALENDAR_CREDENTIALS" value=""/>
+        <env name="GOOGLE_CALENDAR_CACHE_STORE" value="array"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>

@@ -2,5 +2,10 @@
 # El dominio sale de la variable DOMAIN del archivo .env (por ejemplo 51-79-10-20.sslip.io).
 {$DOMAIN} {
 	encode gzip
+
+	# Tablero en vivo: el websocket (/app/...) y la API de Reverb (/apps/...) van al servidor de Reverb.
+	@reverb path /app/* /apps/*
+	reverse_proxy @reverb reverb:8080
+
 	reverse_proxy api:8000
 }

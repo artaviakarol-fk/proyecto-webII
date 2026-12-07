@@ -42,6 +42,17 @@ async function open(saleId: string) {
   }
 }
 
+/** A second click on the sale that is already open closes its detail. */
+async function toggleDetail(saleId: string) {
+  if (detail.value?.id === saleId) {
+    detail.value = null
+    detailError.value = null
+    confirming.value = null
+    return
+  }
+  await open(saleId)
+}
+
 async function confirmCancel(saleId: string) {
   cancelling.value = true
   detailError.value = null
@@ -100,7 +111,7 @@ watch([estado, fecha, pageSize], () => {
       >
         <table>
           <thead>
-            <tr><th>Fecha</th><th>Cajero</th><th>Método</th><th>Estado</th><th>Total</th><th></th></tr>
+            <tr><th>Fecha</th><th>Cajero</th><th>Método</th><th>Estado</th><th class="num">Total</th><th></th></tr>
           </thead>
           <tbody>
             <tr v-for="sale in sales.data.value?.data ?? []" :key="sale.id" :class="{ selected: detail?.id === sale.id }">
@@ -108,8 +119,8 @@ watch([estado, fecha, pageSize], () => {
               <td>{{ sale.cajero.nombre }}</td>
               <td>{{ paymentLabel(sale) }}</td>
               <td><span class="chip" :class="sale.estado">{{ statusLabel[sale.estado] ?? sale.estado }}</span></td>
-              <td>{{ formatMoney(sale.total) }}</td>
-              <td><button type="button" @click="open(sale.id)">Ver detalle</button></td>
+              <td class="num">{{ formatMoney(sale.total) }}</td>
+              <td><button type="button" @click="toggleDetail(sale.id)">{{ detail?.id === sale.id ? 'Ocultar detalle' : 'Ver detalle' }}</button></td>
             </tr>
           </tbody>
         </table>
@@ -175,7 +186,8 @@ watch([estado, fecha, pageSize], () => {
 </template>
 
 <style scoped>
-.ventas { display: grid; grid-template-columns: 1fr 340px; gap: 1rem; align-items: start; }
+.ventas { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1rem; align-items: start; }
+.ventas:not(:has(> aside)) { grid-template-columns: minmax(0, 1fr); }
 .filters { display: flex; gap: 1rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
 .filters label { display: grid; gap: 0.25rem; }
 table { border-collapse: collapse; width: 100%; }

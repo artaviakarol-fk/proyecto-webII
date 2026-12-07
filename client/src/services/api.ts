@@ -9,8 +9,11 @@ import type {
   ExpiredUnits,
   FiadoSale,
   GatewayOption,
+  OperationsPanel,
   PaySaleRequest,
   Payment,
+  PrepaidPurchase,
+  PrepaidStatement,
   Product,
   PurchaseRequest,
   RegisterClienteRequest,
@@ -30,6 +33,12 @@ import type {
   SubscriptionPayment,
   Tenant,
   TokenResult,
+  TopUp,
+  WaitlistEntry,
+  SupplierOrder,
+  Reminder,
+  LiveBoard,
+  CalendarLink,
 } from './types'
 
 interface One<T> { data: T }
@@ -77,6 +86,9 @@ export const dailyClosing = (fecha?: string) =>
     (r) => r.data,
   )
 
+/** How the day stands right now: the live board loads it once and then listens to the channel of the negocio. */
+export const liveBoard = () => request<One<LiveBoard>>('GET', '/reportes/tablero').then((r) => r.data)
+
 export const draftSale = (texto: string) =>
   request<One<SaleDraft>>('POST', '/ventas/borrador-ia', { body: { texto } }).then((r) => r.data)
 
@@ -107,6 +119,47 @@ export const listGateways = () =>
 
 export const buy = (body: PurchaseRequest) =>
   request<One<Payment>>('POST', '/compras', { body }).then((r) => r.data)
+
+export const buyWithBalance = (cedulaComprador: string | null) =>
+  request<One<PrepaidPurchase>>('POST', '/compras/saldo', { body: { cedula_comprador: cedulaComprador } }).then((r) => r.data)
+
+export const getPrepaidStatement = () =>
+  request<One<PrepaidStatement>>('GET', '/saldo-prepago').then((r) => r.data)
+
+export const topUpBalance = (correo: string, monto: number) =>
+  request<One<TopUp>>('POST', '/saldo-prepago/recargas', { body: { correo, monto } }).then((r) => r.data)
+
+export const listWaitlist = () =>
+  request<Many<WaitlistEntry>>('GET', '/lista-espera').then((r) => r.data)
+
+export const joinWaitlist = (productoId: string, cantidad: number) =>
+  request<One<WaitlistEntry>>('POST', '/lista-espera', { body: { producto_id: productoId, cantidad } }).then((r) => r.data)
+
+export const leaveWaitlist = (entryId: string) => request<void>('DELETE', `/lista-espera/${entryId}`)
+
+export const listSupplierOrders = (todos = false) =>
+  request<Many<SupplierOrder>>('GET', '/pedidos-proveedor', { query: { todos: todos ? 1 : undefined } }).then((r) => r.data)
+
+export const scheduleSupplierOrder = (body: { proveedor: string; detalle: string | null; fecha_pedido: string; fecha_entrega: string }) =>
+  request<One<SupplierOrder>>('POST', '/pedidos-proveedor', { body }).then((r) => r.data)
+
+export const closeSupplierOrder = (orderId: string, how: 'recibido' | 'cancelar') =>
+  request<One<SupplierOrder>>('POST', `/pedidos-proveedor/${orderId}/${how}`).then((r) => r.data)
+
+/** The Google Calendar of the negocio and the account of the system it must be shared with. */
+export const getCalendarLink = () =>
+  request<One<CalendarLink>>('GET', '/pedidos-proveedor/calendario').then((r) => r.data)
+
+/** Connects the calendar; the API checks with Google that it is shared before saving it. */
+export const linkCalendar = (calendarioId: string) =>
+  request<One<CalendarLink>>('PUT', '/pedidos-proveedor/calendario', { body: { calendario_id: calendarioId } }).then((r) => r.data)
+
+export const unlinkCalendar = () => request<void>('DELETE', '/pedidos-proveedor/calendario')
+
+export const listReminders = (noLeidos = false) =>
+  request<Many<Reminder>>('GET', '/recordatorios', { query: { no_leidos: noLeidos ? 1 : undefined } }).then((r) => r.data)
+
+export const markReminderRead = (reminderId: string) => request<void>('POST', `/recordatorios/${reminderId}/leido`)
 
 export const getPurchasePayment = (saleId: string) =>
   request<One<Payment>>('GET', `/compras/${saleId}/pago`).then((r) => r.data)
@@ -209,3 +262,6 @@ export const setTenantActive = (id: string, activo: boolean) =>
 
 export const registerManualPayment = (id: string, body: { meses: number; metodo: 'efectivo' | 'sinpe'; referencia: string | null }) =>
   request<One<SubscriptionPayment>>('POST', `/plataforma/negocios/${id}/pagos`, { body }).then((r) => r.data)
+
+// Operación (solo superadmin): base de datos, cola y trabajos fallidos.
+export const getOperationsPanel = () => request<One<OperationsPanel>>('GET', '/plataforma/operacion').then((r) => r.data)

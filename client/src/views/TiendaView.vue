@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 import AuthImage from '@/components/AuthImage.vue'
 import CategoryIcon from '@/components/CategoryIcon.vue'
+import PrepaidBalance from '@/components/PrepaidBalance.vue'
 import StateBox from '@/components/StateBox.vue'
 import { useAsync } from '@/composables/useAsync'
 import { useNow } from '@/composables/useNow'
-import { listCatalog, listCatalogCategories } from '@/services/api'
+import { joinWaitlist, leaveWaitlist, listCatalog, listCatalogCategories, listWaitlist } from '@/services/api'
 import { useReservationsStore } from '@/stores/reservations'
-import { secondsLeft } from '@/utils/countdown'
+import { formatCountdown, secondsLeft } from '@/utils/countdown'
 import { formatMoney } from '@/utils/money'
 
 const reservations = useReservationsStore()
 const now = useNow()
+const router = useRouter()
+const waitlist = useAsync(listWaitlist)
 
 const search = ref('')
 const category = ref<string | null>(null)
@@ -80,6 +84,44 @@ function removeOne(productId: string) {
   )
 }
 
+// The line of each sold-out product the cliente is in, and the products whose units already arrived for it.
+const waitingFor = computed(() => {
+  const entries: Record<string, NonNullable<typeof waitlist.data.value>[number]> = {}
+  for (const entry of waitlist.data.value ?? []) entries[entry.producto.id] = entry
+  return entries
+})
+const offers = computed(() =>
+  (waitlist.data.value ?? []).filter(
+    (entry) => entry.estado === 'ofrecida' && entry.oferta_expira_en && secondsLeft(entry.oferta_expira_en, now.value) > 0,
+  ),
+)
+
+// The sold-out card that is asking how many units to wait for, and how many.
+const asking = ref<string | null>(null)
+const wanted = ref(1)
+
+function askUnits(productId: string) {
+  asking.value = productId
+  wanted.value = 1
+}
+
+/** Joins the line of a sold-out product; the API answers the position. */
+function joinLine(productId: string) {
+  void changeCart(productId, async () => {
+    await joinWaitlist(productId, wanted.value)
+    asking.value = null
+    await waitlist.run()
+  })
+}
+
+/** Leaves the line; if the units had arrived, they go to the next one. */
+function leaveLine(productId: string, entryId: string) {
+  void changeCart(productId, async () => {
+    await leaveWaitlist(entryId)
+    await Promise.all([waitlist.run(), reservations.load()])
+  })
+}
+
 // When a reserva runs out of time the units go back to the shelf: reload both lists once.
 const expired = computed(
   () => reservations.items.filter((item) => secondsLeft(item.expira_en, now.value) === 0).length,
@@ -95,6 +137,7 @@ onMounted(() => {
   void catalog.run()
   void categories.run()
   void reservations.load()
+  void waitlist.run()
 })
 </script>
 
@@ -105,6 +148,7 @@ onMounted(() => {
         <h1>Minisúper Teresita</h1>
         <p>Agregue sus productos y pague en línea. Se los guardamos 15 minutos.</p>
       </div>
+      <PrepaidBalance />
       <form class="shop-search" role="search" @submit.prevent="searchNow">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" />
@@ -113,6 +157,17 @@ onMounted(() => {
         <input v-model="search" type="search" placeholder="Buscar arroz, leche, pan…" aria-label="Buscar producto" />
         <button class="sm" type="submit">Buscar</button>
       </form>
+    </div>
+
+    <div v-for="offer in offers" :key="offer.id" class="offer" role="status">
+      <div>
+        <b>Llegó {{ offer.producto.nombre }}</b>
+        <small>
+          Le apartamos {{ offer.cantidad_ofrecida }} {{ offer.cantidad_ofrecida === 1 ? 'unidad' : 'unidades' }} · le quedan
+          {{ formatCountdown(secondsLeft(offer.oferta_expira_en ?? '', now)) }} para pagar
+        </small>
+      </div>
+      <button class="primary sm" type="button" @click="router.push({ name: 'pago' })">Pagar ahora</button>
     </div>
 
     <nav v-if="(categories.data.value?.length ?? 0) > 0" class="cats" aria-label="Categorías">
@@ -171,6 +226,32 @@ onMounted(() => {
               +
             </button>
           </div>
+          <template v-if="product.agotado && !inCart[product.id]">
+            <template v-if="waitingFor[product.id]?.estado === 'en_espera'">
+              <p class="inline-wait">
+                En la fila · puesto {{ waitingFor[product.id]?.posicion }} · pidió {{ waitingFor[product.id]?.cantidad }}
+              </p>
+              <button
+                type="button"
+                class="linkish"
+                :disabled="busy === product.id"
+                @click="leaveLine(product.id, waitingFor[product.id]!.id)"
+              >
+                Salir de la fila
+              </button>
+            </template>
+            <template v-else-if="asking === product.id">
+              <div class="stepper" role="group" :aria-label="`Unidades de ${product.nombre} que espera`">
+                <button type="button" aria-label="Una unidad menos" :disabled="wanted <= 1" @click="wanted--">−</button>
+                <span aria-live="polite">{{ wanted }} {{ wanted === 1 ? 'unidad' : 'unidades' }}</span>
+                <button type="button" aria-label="Una unidad más" :disabled="wanted >= 100" @click="wanted++">+</button>
+              </div>
+              <button class="primary sm notify" type="button" :disabled="busy === product.id" @click="joinLine(product.id)">
+                Anotarme en la fila
+              </button>
+            </template>
+            <button v-else class="sm notify" type="button" @click="askUnits(product.id)">Avisarme cuando llegue</button>
+          </template>
           <p v-if="messages[product.id]" class="pmsg" role="alert">{{ messages[product.id] }}</p>
         </li>
       </ul>
@@ -184,3 +265,12 @@ onMounted(() => {
     </StateBox>
   </div>
 </template>
+
+<style scoped>
+.offer { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; margin-bottom: 0.9rem; padding: 0.7rem 0.9rem; border-radius: var(--r-md); background: var(--verde-suave); color: var(--verde-oscuro); }
+.offer b { display: block; }
+.offer small { font-size: 0.85rem; }
+.notify { margin-top: 0.4rem; width: 100%; }
+.inline-wait { margin: 0.4rem 0 0; padding: 0.3rem 0.5rem; border-radius: var(--r-sm); background: var(--warnsoft); color: var(--warn); font-size: 0.8rem; }
+.linkish { margin-top: 0.2rem; border: 0; background: transparent; padding: 0; color: var(--suave); font-size: 0.8rem; text-decoration: underline; box-shadow: none; }
+</style>

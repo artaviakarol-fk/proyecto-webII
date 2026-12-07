@@ -61,6 +61,45 @@ final class NameMatcher
     }
 
     /**
+     * Whether the words of the cashier's text that point to the chosen name point just as well to another one: in
+     * "1 pan", the only word that names "Pan cuadrado" also names "Pan de molde integral". The check uses what the
+     * cashier wrote, not the name the model chose, so a model that answers with a full catalog name cannot hide it.
+     *
+     * @param  list<string>  $names  every name of the negocio, the chosen one included
+     */
+    public static function textAlsoFits(string $text, string $chosen, array $names): bool
+    {
+        $said = self::wordsOfTextIn($text, $chosen);
+
+        if ($said === []) {
+            return false;
+        }
+
+        foreach ($names as $name) {
+            if ($name !== $chosen && array_diff($said, self::wordsOfTextIn($text, $name)) === []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The words of a text that match some word of a name.
+     *
+     * @return list<string>
+     */
+    private static function wordsOfTextIn(string $text, string $name): array
+    {
+        $nameWords = self::words($name);
+
+        return array_values(array_unique(array_filter(
+            self::words($text),
+            fn (string $word): bool => array_any($nameWords, fn (string $candidate): bool => self::sameWord($word, $candidate)),
+        )));
+    }
+
+    /**
      * Share of the written words found in the name; the overall likeness only orders names with the same share.
      *
      * @param  list<string>  $wanted

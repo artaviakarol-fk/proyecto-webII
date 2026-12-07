@@ -20,7 +20,8 @@ final readonly class GetDailyClosing
 
     /**
      * The income of a day of the current negocio: the number of paid sales and the total by way of paying. It only adds
-     * what was sold; it asks for no cash count and says nothing about missing or extra money.
+     * what was sold; it asks for no cash count and says nothing about missing or extra money. The cash received for
+     * recargas of prepaid balance goes apart: it is not part of the total of sales.
      */
     public function execute(DateTimeImmutable $day): DailyClosing
     {
@@ -37,6 +38,8 @@ final readonly class GetDailyClosing
             $whole = $whole->plus($amount);
         }
 
-        return new DailyClosing($day->format('Y-m-d'), $count, $totals, $whole->toDecimal());
+        $topUps = $this->reader->topUpsOn($this->context->current(), $day);
+
+        return new DailyClosing($day->format('Y-m-d'), $count, $totals, $whole->toDecimal(), $topUps['count'], $topUps['total']->toDecimal());
     }
 }

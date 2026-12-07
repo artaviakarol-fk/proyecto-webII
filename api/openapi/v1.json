@@ -157,6 +157,207 @@
                 ]
             }
         },
+        "/broadcasting/auth": {
+            "post": {
+                "operationId": "broadcasting.auth",
+                "description": "The client of Reverb (Laravel Echo or pusher-js) calls it with the same token of the API, the `socket_id` of\nits connection and the `channel_name`. The rule of the channel in routes/channels.php decides: the staff of the\nnegocio gets the signature, anybody else 403. The secret of Reverb signs it and never leaves the server.",
+                "summary": "Sign the permission to listen to a private channel",
+                "tags": [
+                    "BroadcastingAuth"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "auth": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "auth"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/pedidos-proveedor/calendario": {
+            "get": {
+                "operationId": "inventory.supplier-orders.calendar.show",
+                "summary": "The Google Calendar of the negocio and the account of the system it must be shared with",
+                "tags": [
+                    "CalendarLink"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`CalendarLinkResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CalendarLinkResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            },
+            "put": {
+                "operationId": "inventory.supplier-orders.calendar.update",
+                "description": "First the calendar is shared with `cuenta_servicio` with the permission \"Hacer cambios en los eventos\"; Google is\nasked before saving, so a calendar that is not shared gets a 422. The open orders go to the queue and show up in\nthe calendar a moment later.",
+                "summary": "Connect the Google Calendar of the negocio",
+                "tags": [
+                    "CalendarLink"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LinkCalendarRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`CalendarLinkResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CalendarLinkResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            },
+            "delete": {
+                "operationId": "inventory.supplier-orders.calendar.destroy",
+                "summary": "Disconnect the calendar. The events already written stay in Google; the system stops writing there",
+                "tags": [
+                    "CalendarLink"
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            }
+        },
         "/catalogo": {
             "get": {
                 "operationId": "inventory.catalog.index",
@@ -1487,7 +1688,7 @@
         "/reportes/cierre-diario": {
             "get": {
                 "operationId": "reports.daily-closing",
-                "description": "Only the administration sees it. It adds the paid sales of the day (efectivo, tarjeta, sinpe_movil and fiado) and\ncounts them; it has no cash count and no missing or extra money.",
+                "description": "Only the administration sees it. It adds the paid sales of the day (efectivo, tarjeta, sinpe_movil, fiado and saldo) and\ncounts them; it has no cash count and no missing or extra money.",
                 "summary": "Show the income of a day by way of paying",
                 "tags": [
                     "DailyClosing"
@@ -2011,6 +2212,59 @@
                 "security": []
             }
         },
+        "/reportes/tablero": {
+            "get": {
+                "operationId": "reports.live-board",
+                "description": "The board reads this when it opens and again when Reverb announces a change on the private channel\n`negocio.{id}`: venta.cobrada, venta.anulada, stock.actualizado, fiado.actualizado, reserva.creada and\nreserva.cancelada.",
+                "summary": "How the day stands, for the live board of the administration",
+                "tags": [
+                    "LiveBoard"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`LiveBoardResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/LiveBoardResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            }
+        },
         "/plataforma/negocios/{negocio}/pagos": {
             "post": {
                 "operationId": "platform.payments.store",
@@ -2335,6 +2589,58 @@
                 ]
             }
         },
+        "/plataforma/operacion": {
+            "get": {
+                "operationId": "platform.operations",
+                "summary": "Panel de operaci\u00f3n de la plataforma: la salud del sistema, el estado de la cola y los \u00faltimos trabajos que\nfallaron. Solo para el superadmin",
+                "tags": [
+                    "OperationsPanel"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`OperationsPanelResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OperationsPanelResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "plataforma"
+                ]
+            }
+        },
         "/webhooks/pagos/{negocio}": {
             "post": {
                 "operationId": "billing.payments.webhook",
@@ -2487,6 +2793,125 @@
                     }
                 },
                 "security": []
+            }
+        },
+        "/saldo-prepago/recargas": {
+            "post": {
+                "operationId": "credit.prepaid.top-ups.store",
+                "description": "The cliente pays at the register and the cashier loads the amount, finding the cliente by the email of its\naccount. An email that is not an active cliente of the negocio answers 404.",
+                "summary": "Load cash into the prepaid balance of a cliente",
+                "tags": [
+                    "Prepaid"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TopUpRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`TopUpResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TopUpResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar",
+                    "caja"
+                ]
+            }
+        },
+        "/saldo-prepago": {
+            "get": {
+                "operationId": "credit.prepaid.show",
+                "summary": "The prepaid balance of the cliente of the token and its latest 20 movements",
+                "tags": [
+                    "Prepaid"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`PrepaidStatementResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PrepaidStatementResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "comprar"
+                ]
             }
         },
         "/productos": {
@@ -3381,6 +3806,71 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/components/schemas/PaymentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "comprar"
+                ]
+            }
+        },
+        "/compras/saldo": {
+            "post": {
+                "operationId": "sales.purchases.balance.store",
+                "description": "The reservas become a sale that is paid on the spot with the balance, all or nothing: if the balance does not\ncover the total it answers 409 and the reservas stay active, so the cliente can pay with ONVO or PayPal instead.\nTwo purchases of the same cliente at the same time never leave the balance below zero.",
+                "summary": "Buy what the cliente reserved and pay it with its prepaid balance",
+                "tags": [
+                    "Purchase"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PurchaseWithBalanceRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`PrepaidPurchaseResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PrepaidPurchaseResource"
                                         }
                                     },
                                     "required": [
@@ -5345,6 +5835,401 @@
                 "security": []
             }
         },
+        "/pedidos-proveedor": {
+            "get": {
+                "operationId": "inventory.supplier-orders.index",
+                "summary": "The scheduled orders, the next delivery first; `todos=1` adds the received and cancelled ones",
+                "tags": [
+                    "SupplierOrder"
+                ],
+                "parameters": [
+                    {
+                        "name": "todos",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `SupplierOrderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/SupplierOrderResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            },
+            "post": {
+                "operationId": "inventory.supplier-orders.store",
+                "description": "The system reminds the administration the day before and the same day, at 7 a. m., both for ordering and for\nthe delivery; each reminder is a job in the queue. The system never places the order itself.",
+                "summary": "Schedule an order to a supplier",
+                "tags": [
+                    "SupplierOrder"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ScheduleSupplierOrderRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`SupplierOrderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SupplierOrderResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            }
+        },
+        "/pedidos-proveedor/{pedido}/recibido": {
+            "post": {
+                "operationId": "inventory.supplier-orders.receive",
+                "summary": "The delivery arrived; the reminders that have not gone out are discarded",
+                "tags": [
+                    "SupplierOrder"
+                ],
+                "parameters": [
+                    {
+                        "name": "pedido",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`SupplierOrderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SupplierOrderResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "El recurso no existe o pertenece a otro negocio.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            }
+        },
+        "/pedidos-proveedor/{pedido}/cancelar": {
+            "post": {
+                "operationId": "inventory.supplier-orders.cancel",
+                "summary": "The order will not be placed; the reminders that have not gone out are discarded",
+                "tags": [
+                    "SupplierOrder"
+                ],
+                "parameters": [
+                    {
+                        "name": "pedido",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`SupplierOrderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SupplierOrderResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "El recurso no existe o pertenece a otro negocio.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            }
+        },
+        "/recordatorios": {
+            "get": {
+                "operationId": "inventory.supplier-orders.reminders.index",
+                "summary": "The reminders that went out, the newest first; `no_leidos=1` keeps only the new ones",
+                "tags": [
+                    "SupplierOrder"
+                ],
+                "parameters": [
+                    {
+                        "name": "no_leidos",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `ReminderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/ReminderResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            }
+        },
+        "/recordatorios/{recordatorio}/leido": {
+            "post": {
+                "operationId": "inventory.supplier-orders.reminders.read",
+                "summary": "Mark a reminder as read",
+                "tags": [
+                    "SupplierOrder"
+                ],
+                "parameters": [
+                    {
+                        "name": "recordatorio",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "El recurso no existe o pertenece a otro negocio.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "administrar"
+                ]
+            }
+        },
         "/plataforma/negocios": {
             "get": {
                 "operationId": "platform.negocios.index",
@@ -5875,6 +6760,182 @@
                     }
                 }
             }
+        },
+        "/lista-espera": {
+            "get": {
+                "operationId": "inventory.waitlist.index",
+                "summary": "The lines the cliente is in, with its position or its offer",
+                "tags": [
+                    "Waitlist"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `WaitlistEntryResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/WaitlistEntryResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "comprar"
+                ]
+            },
+            "post": {
+                "operationId": "inventory.waitlist.store",
+                "description": "A product that still has units answers 409 (it is reserved directly), and so does a second place in the same\nline. When units arrive, the first one in line gets them held as a reserva for 15 minutes; if it does not pay,\nthey go to the next one.",
+                "summary": "Join the line of a sold-out product",
+                "tags": [
+                    "Waitlist"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/JoinWaitlistRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`WaitlistEntryResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/WaitlistEntryResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "comprar"
+                ]
+            }
+        },
+        "/lista-espera/{lugar}": {
+            "delete": {
+                "operationId": "inventory.waitlist.destroy",
+                "summary": "Leave a line; if the cliente had an offer, its units go at once to the next one",
+                "tags": [
+                    "Waitlist"
+                ],
+                "parameters": [
+                    {
+                        "name": "lugar",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "description": "No autenticado: falta el token o no es v\u00e1lido.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La cuenta no tiene el permiso (ability) que pide este endpoint.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "El recurso no existe o pertenece a otro negocio.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-abilities": [
+                    "comprar"
+                ]
+            }
         }
     },
     "components": {
@@ -5885,6 +6946,32 @@
             }
         },
         "schemas": {
+            "CalendarLinkResource": {
+                "type": "object",
+                "properties": {
+                    "calendario_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "cuenta_servicio": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "disponible": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "calendario_id",
+                    "cuenta_servicio",
+                    "disponible"
+                ],
+                "title": "CalendarLinkResource"
+            },
             "CatalogProductResource": {
                 "type": "object",
                 "properties": {
@@ -6289,24 +7376,44 @@
                             },
                             "fiado": {
                                 "type": "number"
+                            },
+                            "saldo": {
+                                "type": "number"
                             }
                         },
                         "required": [
                             "efectivo",
                             "tarjeta",
                             "sinpe_movil",
-                            "fiado"
+                            "fiado",
+                            "saldo"
                         ]
                     },
                     "total": {
                         "type": "number"
+                    },
+                    "recargas_saldo": {
+                        "type": "object",
+                        "properties": {
+                            "cantidad": {
+                                "type": "integer"
+                            },
+                            "total": {
+                                "type": "number"
+                            }
+                        },
+                        "required": [
+                            "cantidad",
+                            "total"
+                        ]
                     }
                 },
                 "required": [
                     "fecha",
                     "cantidad_ventas",
                     "totales",
-                    "total"
+                    "total",
+                    "recargas_saldo"
                 ],
                 "title": "DailyClosingResource"
             },
@@ -6525,11 +7632,20 @@
                                     "ok",
                                     "unavailable"
                                 ]
+                            },
+                            "queue": {
+                                "type": "string",
+                                "enum": [
+                                    "unavailable",
+                                    "delayed",
+                                    "ok"
+                                ]
                             }
                         },
                         "required": [
                             "app",
-                            "database"
+                            "database",
+                            "queue"
                         ]
                     },
                     "checked_at": {
@@ -6565,6 +7681,128 @@
                     "dispositivo"
                 ],
                 "title": "IssueTokenRequest"
+            },
+            "JoinWaitlistRequest": {
+                "type": "object",
+                "description": "The product the cliente waits for and how many units it wants.",
+                "properties": {
+                    "producto_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Producto agotado que el cliente espera."
+                    },
+                    "cantidad": {
+                        "type": "integer",
+                        "description": "Unidades que quiere; si llegan menos, se le ofrecen las que haya. De 1 a 100, 1 si no se indica.",
+                        "minimum": 1,
+                        "maximum": 100
+                    }
+                },
+                "required": [
+                    "producto_id"
+                ],
+                "title": "JoinWaitlistRequest"
+            },
+            "LinkCalendarRequest": {
+                "type": "object",
+                "description": "The Google Calendar to connect: its \"ID del calendario\", from \"Integrar el calendario\" in its settings.",
+                "properties": {
+                    "calendario_id": {
+                        "type": "string",
+                        "description": "Por ejemplo f92635...@group.calendar.google.com, o el correo de Gmail para el calendario principal.",
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "calendario_id"
+                ],
+                "title": "LinkCalendarRequest"
+            },
+            "LiveBoardResource": {
+                "type": "object",
+                "properties": {
+                    "fecha": {
+                        "type": "string"
+                    },
+                    "ventas_cobradas": {
+                        "type": "integer"
+                    },
+                    "total_ventas": {
+                        "type": "number"
+                    },
+                    "reservas_activas": {
+                        "type": "integer"
+                    },
+                    "fiado_pendiente": {
+                        "type": "number"
+                    },
+                    "ultimas_ventas": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "venta_id": {
+                                    "type": "string"
+                                },
+                                "estado": {
+                                    "type": "string"
+                                },
+                                "total": {
+                                    "type": "number"
+                                },
+                                "metodo_pago": {
+                                    "type": "string"
+                                },
+                                "cajero": {
+                                    "type": "string"
+                                },
+                                "momento": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "venta_id",
+                                "estado",
+                                "total",
+                                "metodo_pago",
+                                "cajero",
+                                "momento"
+                            ]
+                        }
+                    },
+                    "stock_bajo": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "producto_id": {
+                                    "type": "string"
+                                },
+                                "nombre": {
+                                    "type": "string"
+                                },
+                                "disponible": {
+                                    "type": "integer"
+                                }
+                            },
+                            "required": [
+                                "producto_id",
+                                "nombre",
+                                "disponible"
+                            ]
+                        }
+                    }
+                },
+                "required": [
+                    "fecha",
+                    "ventas_cobradas",
+                    "total_ventas",
+                    "reservas_activas",
+                    "fiado_pendiente",
+                    "ultimas_ventas",
+                    "stock_bajo"
+                ],
+                "title": "LiveBoardResource"
             },
             "ManualPaymentRequest": {
                 "type": "object",
@@ -6696,6 +7934,94 @@
                     "zona_horaria"
                 ],
                 "title": "OpeningHoursResource"
+            },
+            "OperationsPanelResource": {
+                "type": "object",
+                "properties": {
+                    "estado": {
+                        "type": "string",
+                        "enum": [
+                            "ok",
+                            "degraded"
+                        ]
+                    },
+                    "base_de_datos": {
+                        "type": "string",
+                        "enum": [
+                            "ok",
+                            "unavailable"
+                        ]
+                    },
+                    "cola": {
+                        "type": "object",
+                        "properties": {
+                            "estado": {
+                                "type": "string",
+                                "enum": [
+                                    "unavailable",
+                                    "delayed",
+                                    "ok"
+                                ]
+                            },
+                            "pendientes": {
+                                "type": "integer"
+                            },
+                            "fallidas": {
+                                "type": "integer"
+                            },
+                            "espera_mas_antigua_s": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "estado",
+                            "pendientes",
+                            "fallidas",
+                            "espera_mas_antigua_s"
+                        ]
+                    },
+                    "errores_recientes": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "trabajo": {
+                                    "type": "string"
+                                },
+                                "cola": {
+                                    "type": "string"
+                                },
+                                "fallo_en": {
+                                    "type": "string"
+                                },
+                                "mensaje": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "trabajo",
+                                "cola",
+                                "fallo_en",
+                                "mensaje"
+                            ]
+                        }
+                    },
+                    "revisado_en": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "estado",
+                    "base_de_datos",
+                    "cola",
+                    "errores_recientes",
+                    "revisado_en"
+                ],
+                "title": "OperationsPanelResource"
             },
             "PaySaleRequest": {
                 "type": "object",
@@ -6867,6 +8193,82 @@
                     "inventario"
                 ],
                 "title": "Permission"
+            },
+            "PrepaidPurchaseResource": {
+                "type": "object",
+                "properties": {
+                    "venta_id": {
+                        "type": "string"
+                    },
+                    "estado": {
+                        "type": "string",
+                        "const": "cobrada"
+                    },
+                    "metodo_pago": {
+                        "type": "string",
+                        "const": "saldo"
+                    },
+                    "total": {
+                        "type": "number"
+                    },
+                    "saldo_restante": {
+                        "type": "number"
+                    }
+                },
+                "required": [
+                    "venta_id",
+                    "estado",
+                    "metodo_pago",
+                    "total",
+                    "saldo_restante"
+                ],
+                "title": "PrepaidPurchaseResource"
+            },
+            "PrepaidStatementResource": {
+                "type": "object",
+                "properties": {
+                    "saldo": {
+                        "type": "number"
+                    },
+                    "movimientos": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "tipo": {
+                                    "type": "string"
+                                },
+                                "monto": {
+                                    "type": "number"
+                                },
+                                "venta_id": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "fecha": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "tipo",
+                                "monto",
+                                "venta_id",
+                                "fecha"
+                            ]
+                        }
+                    }
+                },
+                "required": [
+                    "saldo",
+                    "movimientos"
+                ],
+                "title": "PrepaidStatementResource"
             },
             "Problema": {
                 "type": "object",
@@ -7058,6 +8460,22 @@
                     "pasarela"
                 ],
                 "title": "PurchaseRequest"
+            },
+            "PurchaseWithBalanceRequest": {
+                "type": "object",
+                "description": "A purchase paid with the prepaid balance needs nothing else, except the id number of the buyer for liquor.",
+                "properties": {
+                    "cedula_comprador": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "C\u00e9dula de quien compra; obligatoria si lo reservado incluye licor.",
+                        "pattern": "^[0-9\\s-]+$",
+                        "maxLength": 20
+                    }
+                },
+                "title": "PurchaseWithBalanceRequest"
             },
             "ReceiptResource": {
                 "type": "object",
@@ -7326,6 +8744,56 @@
                     "lineas"
                 ],
                 "title": "RegisterReceiptRequest"
+            },
+            "ReminderResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "pedido_id": {
+                        "type": "string"
+                    },
+                    "proveedor": {
+                        "type": "string"
+                    },
+                    "detalle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "tipo": {
+                        "type": "string"
+                    },
+                    "anticipacion": {
+                        "type": "string"
+                    },
+                    "fecha": {
+                        "type": "string"
+                    },
+                    "enviado_en": {
+                        "type": "string"
+                    },
+                    "leido_en": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "pedido_id",
+                    "proveedor",
+                    "detalle",
+                    "tipo",
+                    "anticipacion",
+                    "fecha",
+                    "enviado_en",
+                    "leido_en"
+                ],
+                "title": "ReminderResource"
             },
             "ReplaceOpeningHoursRequest": {
                 "type": "object",
@@ -7856,6 +9324,41 @@
                 ],
                 "title": "SaveStaffRoleRequest"
             },
+            "ScheduleSupplierOrderRequest": {
+                "type": "object",
+                "description": "An order to a supplier: who, what, the day to order and the day of the delivery.",
+                "properties": {
+                    "proveedor": {
+                        "type": "string",
+                        "description": "Proveedor, por ejemplo \"Dos Pinos\".",
+                        "maxLength": 120
+                    },
+                    "detalle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Qu\u00e9 se va a pedir (opcional).",
+                        "maxLength": 500
+                    },
+                    "fecha_pedido": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "D\u00eda en que hay que hacer el pedido (AAAA-MM-DD), de hoy en adelante."
+                    },
+                    "fecha_entrega": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "D\u00eda en que llega la entrega (AAAA-MM-DD), el mismo d\u00eda del pedido o despu\u00e9s."
+                    }
+                },
+                "required": [
+                    "proveedor",
+                    "fecha_pedido",
+                    "fecha_entrega"
+                ],
+                "title": "ScheduleSupplierOrderRequest"
+            },
             "SellOnFiadoRequest": {
                 "type": "object",
                 "description": "The customer an open sale is charged to.",
@@ -8092,6 +9595,74 @@
                 ],
                 "title": "SubscriptionResource"
             },
+            "SupplierOrderResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "proveedor": {
+                        "type": "string"
+                    },
+                    "detalle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "fecha_pedido": {
+                        "type": "string"
+                    },
+                    "fecha_entrega": {
+                        "type": "string"
+                    },
+                    "estado": {
+                        "type": "string",
+                        "description": "programado, recibido o cancelado."
+                    },
+                    "recordatorios": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "tipo": {
+                                    "type": "string"
+                                },
+                                "anticipacion": {
+                                    "type": "string"
+                                },
+                                "programado_para": {
+                                    "type": "string"
+                                },
+                                "estado": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "tipo",
+                                "anticipacion",
+                                "programado_para",
+                                "estado"
+                            ]
+                        }
+                    },
+                    "calendario": {
+                        "type": "string",
+                        "description": "sin_calendario, pendiente (espera la cola), sincronizado o fallido: c\u00f3mo va en el Google Calendar del negocio."
+                    }
+                },
+                "required": [
+                    "id",
+                    "proveedor",
+                    "detalle",
+                    "fecha_pedido",
+                    "fecha_entrega",
+                    "estado",
+                    "recordatorios",
+                    "calendario"
+                ],
+                "title": "SupplierOrderResource"
+            },
             "TenantResource": {
                 "type": "object",
                 "properties": {
@@ -8186,6 +9757,77 @@
                 ],
                 "title": "TokenResource"
             },
+            "TopUpRequest": {
+                "type": "object",
+                "description": "A recarga: the email of the cliente and the amount it paid in cash.",
+                "properties": {
+                    "correo": {
+                        "type": "string",
+                        "format": "email",
+                        "description": "Correo de la cuenta del cliente que recarga.",
+                        "maxLength": 255
+                    },
+                    "monto": {
+                        "type": "number",
+                        "description": "Monto en colones que el cliente entreg\u00f3 en efectivo; de \u20a1100 a \u20a1500 000 por recarga.",
+                        "minimum": 100,
+                        "maximum": 500000
+                    }
+                },
+                "required": [
+                    "correo",
+                    "monto"
+                ],
+                "title": "TopUpRequest"
+            },
+            "TopUpResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "cliente": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "nombre": {
+                                "type": "string"
+                            },
+                            "correo": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "nombre",
+                            "correo"
+                        ]
+                    },
+                    "monto": {
+                        "type": "number"
+                    },
+                    "saldo_anterior": {
+                        "type": "number"
+                    },
+                    "saldo": {
+                        "type": "number"
+                    },
+                    "fecha": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "cliente",
+                    "monto",
+                    "saldo_anterior",
+                    "saldo",
+                    "fecha"
+                ],
+                "title": "TopUpResource"
+            },
             "UpdateTenantRequest": {
                 "type": "object",
                 "properties": {
@@ -8218,9 +9860,89 @@
                     "imagen"
                 ],
                 "title": "UploadImageRequest"
+            },
+            "WaitlistEntryResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "producto": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "nombre": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "nombre"
+                        ]
+                    },
+                    "cantidad": {
+                        "type": "integer"
+                    },
+                    "estado": {
+                        "type": "string"
+                    },
+                    "posicion": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "cantidad_ofrecida": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "oferta_expira_en": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "fecha": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "producto",
+                    "cantidad",
+                    "estado",
+                    "posicion",
+                    "cantidad_ofrecida",
+                    "oferta_expira_en",
+                    "fecha"
+                ],
+                "title": "WaitlistEntryResource"
             }
         },
         "responses": {
+            "AuthenticationException": {
+                "description": "Unauthenticated",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "message": {
+                                    "type": "string",
+                                    "description": "Error overview."
+                                }
+                            },
+                            "required": [
+                                "message"
+                            ]
+                        }
+                    }
+                }
+            },
             "ValidationException": {
                 "description": "Validation error",
                 "content": {
@@ -8246,25 +9968,6 @@
                             "required": [
                                 "message",
                                 "errors"
-                            ]
-                        }
-                    }
-                }
-            },
-            "AuthenticationException": {
-                "description": "Unauthenticated",
-                "content": {
-                    "application/json": {
-                        "schema": {
-                            "type": "object",
-                            "properties": {
-                                "message": {
-                                    "type": "string",
-                                    "description": "Error overview."
-                                }
-                            },
-                            "required": [
-                                "message"
                             ]
                         }
                     }

@@ -11,7 +11,9 @@
     "require": {
         "php": "^8.4",
         "dedoc/scramble": "^0.13.48",
+        "kstmostofa/laravel-whatsapp": "^1.3",
         "laravel/framework": "^13.17",
+        "laravel/reverb": "^1.14",
         "laravel/sanctum": "^4.3",
         "laravel/tinker": "^3.0"
     },

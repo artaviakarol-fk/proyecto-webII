@@ -39,6 +39,8 @@ En el `.env` de la raíz:
 | `DB_PASSWORD` | Contraseña larga y nueva para el rol de la aplicación |
 | `DB_ADMIN_PASSWORD` | Otra contraseña larga y nueva para el dueño del esquema |
 | `DOMAIN` | La IP del VPS **con guiones** + `.sslip.io`. Si la IP es `51.79.10.20`: `51-79-10-20.sslip.io` |
+| `REVERB_APP_KEY` | Clave pública del tablero en vivo (la usa el navegador). Generar con `openssl rand -hex 16` |
+| `REVERB_APP_SECRET` | Secreto de Reverb, nunca se comparte. Generar con `openssl rand -hex 32` |
 
 Guardar con `Ctrl+O`, `Enter` y `Ctrl+X`. Este archivo nunca se sube al repositorio.
 
@@ -66,7 +68,48 @@ Con el dominio del `.env`:
 
 Esa es la **dirección pública** que se entrega.
 
-## Actualizar después de un cambio
+## Despliegue automatizado
+
+Cuando el CI de `main` termina en verde, el workflow `.github/workflows/deploy.yml` entra al VPS por SSH y corre `scripts/desplegar.sh`. Se puede lanzar también a mano desde la pestaña **Actions** (botón *Run workflow*).
+
+El script hace, en este orden:
+
+1. **Respaldo** de la base en `~/respaldos/minisuper-AAAA-MM-DD-HHMM.sql` (se conservan los 10 últimos).
+2. **Código nuevo:** `git fetch`, `git checkout main` y `git merge --ff-only`. Guarda en `~/respaldos/ultimo-commit` la versión que había antes.
+3. **Reconstruye** las imágenes y **recrea la API**, que corre las migraciones al arrancar.
+4. Espera a que `/api/v1/health` diga `"status":"ok"`. Si no lo dice en 90 segundos, **vuelve solo a la versión anterior**.
+5. **Recrea el worker de la cola, el scheduler y Reverb**, para que tomen el código nuevo (ese es el reinicio del worker).
+6. **Recrea Caddy** solo si cambió el `Caddyfile`: el contenedor sigue viendo el archivo viejo aunque git lo haya reemplazado.
+
+Para correrlo a mano en el servidor: `bash scripts/desplegar.sh` (o `bash scripts/desplegar.sh develop` para probar otra rama).
+
+### Secretos del workflow
+
+En GitHub: *Settings > Secrets and variables > Actions > New repository secret*.
+
+| Secreto | Valor |
+|---|---|
+| `VPS_HOST` | La IP del servidor |
+| `VPS_USER` | El usuario de SSH del servidor |
+| `VPS_SSH_KEY` | La llave **privada** de despliegue, completa |
+
+La llave de despliegue es una llave nueva, solo para esto: se crea con `ssh-keygen -t ed25519 -C "despliegue-github" -f despliegue` (sin contraseña), la parte pública (`despliegue.pub`) se agrega a `~/.ssh/authorized_keys` del servidor y la privada se pega en el secreto. Los archivos de la llave no se suben al repositorio ni se comparten por chat.
+
+### Volver a la versión anterior
+
+```bash
+bash scripts/volver-atras.sh
+```
+
+Pone el servidor en el commit que había antes del último despliegue y reconstruye todo. Vuelve **solo el código**: las migraciones que ya corrieron no se deshacen. Para recuperar los datos de antes del despliegue hay un respaldo en `~/respaldos`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T db psql -U postgres -d minisuper < ~/respaldos/minisuper-AAAA-MM-DD-HHMM.sql
+```
+
+(Eso se hace solo para recuperar datos, sobre una base vacía o creada de nuevo: el respaldo trae las tablas completas.)
+
+## Actualizar a mano después de un cambio
 
 ```bash
 cd proyecto-webII
@@ -82,3 +125,82 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 | Error de certificado | Caddy tarda hasta un minuto la primera vez. Ver `docker compose ... logs caddy` |
 | `database: unavailable` | `docker compose ... logs db`. Si se cambiaron las contraseñas después del primer arranque, hay que borrar el volumen: `docker compose ... down -v` y volver a levantar (se pierden los datos) |
 | Error 500 | `docker compose ... logs api` |
+
+## Cola de trabajos y scheduler
+
+Además de la API, Docker levanta dos contenedores con el mismo código:
+
+| Servicio | Qué hace |
+|---|---|
+| `queue` | Worker de la cola (`php artisan queue:work`). Corre los recordatorios de pedidos a proveedores, el vencimiento de las reservas a los 15 minutos y el de las ofertas de la lista de espera. Cada trabajo se reintenta hasta 5 veces (a los 10 s, 1 min y 5 min) y, si se agotan los intentos, queda en `failed_jobs` y el recordatorio queda como `fallido` con su error. |
+| `scheduler` | Corre `php artisan schedule:work`, que cada 5 minutos ejecuta `cola:revisar-pendientes`: la red de seguridad que entrega los recordatorios atrasados y vence las reservas si el worker estuvo detenido. |
+
+La cola usa la tabla `jobs` de PostgreSQL (`QUEUE_CONNECTION=database`), así que no hace falta Redis.
+
+Para revisarlos en el servidor:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml ps            # queue y scheduler en "running"
+docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f queue # lo que procesa el worker
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec api php artisan queue:failed   # trabajos que fallaron
+```
+
+Después de cada despliegue hay que reiniciar el worker para que tome el código nuevo:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml restart queue scheduler reverb
+```
+
+## Tablero en vivo (Reverb)
+
+El contenedor `reverb` corre `php artisan reverb:start`, el servidor de websockets del tablero en vivo. Cuando pasa algo en un negocio (una venta cobrada o anulada, una entrada de mercadería, una reserva, un abono o venta a fiado), Laravel le pasa el evento a Reverb por la red interna (`http://reverb:8080`) y Reverb se lo manda a los navegadores del personal que escuchan el canal privado `negocio.{id}`.
+
+| Dónde | Cómo llega el navegador a Reverb |
+|---|---|
+| Local | `ws://localhost:8080` (puerto publicado por Docker; se cambia con `REVERB_FORWARD_PORT`) |
+| Servidor | `wss://DOMAIN` por el 443: Caddy manda `/app/*` y `/apps/*` al contenedor `reverb` |
+
+El canal es privado: para escucharlo, el navegador pide la firma a `POST /api/v1/broadcasting/auth` con el token de la sesión, y la API solo la da al personal activo de ese negocio. Un cliente de la tienda u otro negocio reciben 403.
+
+El cliente web necesita la misma clave en su `.env` (`VITE_REVERB_APP_KEY`, `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, `VITE_REVERB_SCHEME`). Sin la clave, el tablero funciona igual pero solo se actualiza al recargar.
+
+Para revisarlo:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f reverb
+```
+
+
+## Google Calendar de los pedidos (extra #36)
+
+Cada negocio puede conectar su propio Google Calendar desde la pantalla **Pedidos**. Cuando agenda un pedido a un proveedor, el worker de la cola crea dos eventos de día completo: el día de hacer el pedido y el de la entrega. Si el pedido se marca como recibido, los eventos quedan con ✔; si se cancela, se borran. Google nunca se llama dentro de la petición: si no responde, el pedido se agenda igual, la cola reintenta y la pantalla muestra "No llegó".
+
+El sistema escribe con **una cuenta de servicio de Google**, que es la misma para todos los negocios. Su llave es un archivo JSON que **nunca se sube al repositorio**.
+
+| Dónde | Ruta de la llave |
+|---|---|
+| Local | `api/storage/app/google/calendario.json` |
+| Servidor | La misma ruta dentro de la carpeta del proyecto en el VPS |
+
+Para subir la llave al VPS desde la compu (Git Bash):
+
+```bash
+ssh <usuario>@<ip-del-vps> "mkdir -p proyecto-webII/api/storage/app/google"
+scp calendario.json <usuario>@<ip-del-vps>:proyecto-webII/api/storage/app/google/calendario.json
+```
+
+La carpeta `api` está montada en los contenedores `api`, `queue` y `scheduler`, así que no hace falta reconstruir la imagen; basta con reiniciar el worker:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml restart queue
+```
+
+Sin la llave, la pantalla de Pedidos dice que Google Calendar no está configurado y todo lo demás funciona igual.
+
+Para conectar el calendario de un negocio:
+
+1. El dueño crea un calendario en Google Calendar.
+2. Lo comparte con el correo de la cuenta de servicio, que aparece en la pantalla de Pedidos, con el permiso **"Hacer cambios en los eventos"**.
+3. Pega el **ID del calendario** (en "Integrar el calendario") en la pantalla de Pedidos. La API le pregunta a Google si de verdad puede escribir antes de guardarlo.
+
+El scheduler (`cola:revisar-pendientes`, cada 5 minutos) vuelve a encolar los pedidos que esperaron más de 10 minutos y los que fallaron hace más de una hora.
