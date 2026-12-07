@@ -89,23 +89,25 @@ onMounted(customers.run)
         empty-text="No hay clientes registrados."
         @retry="customers.run"
       >
-        <table>
-          <thead>
-            <tr><th>Cliente</th><th class="num">Debe</th><th class="num">Límite</th><th class="num">Disponible</th><th></th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="c in customersPager.visible.value" :key="c.id" :class="{ selected: selected?.id === c.id }">
-              <td>
-                {{ c.nombre }}
-                <span v-if="!c.activo" class="chip">Inactivo</span>
-              </td>
-              <td class="num">{{ formatMoney(c.saldo_actual) }}</td>
-              <td class="num">{{ formatMoney(c.limite_efectivo) }}</td>
-              <td class="num">{{ formatMoney(c.disponible) }}</td>
-              <td><button type="button" @click="choose(c)">{{ selected?.id === c.id ? 'Cerrar' : 'Gestionar' }}</button></td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Cliente</th><th class="money">Debe</th><th class="money">Límite</th><th class="money">Disponible</th><th></th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="c in customersPager.visible.value" :key="c.id" :class="{ selected: selected?.id === c.id }">
+                <td>
+                  {{ c.nombre }}
+                  <span v-if="!c.activo" class="chip">Inactivo</span>
+                </td>
+                <td class="money">{{ formatMoney(c.saldo_actual) }}</td>
+                <td class="money">{{ formatMoney(c.limite_efectivo) }}</td>
+                <td class="money">{{ formatMoney(c.disponible) }}</td>
+                <td class="action"><button type="button" class="ghost sm" @click="choose(c)">{{ selected?.id === c.id ? 'Cerrar' : 'Gestionar' }}</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <PagerBar :pager="customersPager" noun="Clientes" />
       </StateBox>
     </section>
@@ -162,10 +164,11 @@ onMounted(customers.run)
 .search { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
 .search input { flex: 1; }
 table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--border); }
+th, td { text-align: left; padding: 0.65rem 0.5rem; border-bottom: 1px solid var(--border); }
 tr.selected { background: var(--verde-suave); }
 .block { display: grid; gap: 0.6rem; margin-top: 1rem; }
 .block label { display: grid; gap: 0.25rem; }
 .ok { color: var(--verde-medio); font-weight: 600; }
 @media (max-width: 900px) { .fiado { grid-template-columns: 1fr; } }
+.action { text-align: right; }
 </style>

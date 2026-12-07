@@ -227,9 +227,6 @@ function describe(payment: SubscriptionPayment): string {
             <button class="primary full lg" type="submit" :disabled="submitting || !chosen || !method">
               {{ submitting ? 'Procesando…' : `Pagar ${formatMoney(total)}` }}
             </button>
-            <p class="muted small">
-              ¿Prefiere pagar en efectivo o por SINPE al número de la plataforma? Avise a la plataforma y ahí se registra el pago.
-            </p>
           </form>
 
           <section class="card">

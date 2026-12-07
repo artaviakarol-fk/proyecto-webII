@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 
+import DayInput from '@/components/DayInput.vue'
+import PayMethod from '@/components/PayMethod.vue'
 import StateBox from '@/components/StateBox.vue'
 import { useAsync } from '@/composables/useAsync'
 import { cancelSale, getSale, listSales } from '@/services/api'
@@ -29,7 +31,9 @@ const cancelling = ref(false)
 const notice = ref<string | null>(null)
 
 const statusLabel: Record<string, string> = { abierta: 'Abierta', cobrada: 'Cobrada', anulada: 'Anulada' }
-const time = (iso: string) => new Date(iso).toLocaleString('es-CR')
+// Day first, as it is read in Costa Rica: 07/12/2026 6:02 p. m.
+const time = (iso: string) =>
+  new Date(iso).toLocaleString('es-CR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 async function open(saleId: string) {
   detailError.value = null
@@ -97,7 +101,7 @@ watch([estado, fecha, pageSize], () => {
             <option value="anulada">Anuladas</option>
           </select>
         </label>
-        <label>Día <input v-model="fecha" type="date" /></label>
+        <label>Día <DayInput v-model="fecha" /></label>
       </div>
 
       <p v-if="notice" class="ok" role="status">{{ notice }}</p>
@@ -109,21 +113,23 @@ watch([estado, fecha, pageSize], () => {
         empty-text="No hay ventas con esos filtros."
         @retry="sales.run"
       >
-        <table>
-          <thead>
-            <tr><th>Fecha</th><th>Cajero</th><th>Método</th><th>Estado</th><th class="num">Total</th><th></th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="sale in sales.data.value?.data ?? []" :key="sale.id" :class="{ selected: detail?.id === sale.id }">
-              <td>{{ time(sale.creada_en) }}</td>
-              <td>{{ sale.cajero.nombre }}</td>
-              <td>{{ paymentLabel(sale) }}</td>
-              <td><span class="chip" :class="sale.estado">{{ statusLabel[sale.estado] ?? sale.estado }}</span></td>
-              <td class="num">{{ formatMoney(sale.total) }}</td>
-              <td><button type="button" @click="toggleDetail(sale.id)">{{ detail?.id === sale.id ? 'Ocultar detalle' : 'Ver detalle' }}</button></td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Fecha</th><th>Cajero</th><th>Método</th><th>Estado</th><th class="money">Total</th><th></th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="sale in sales.data.value?.data ?? []" :key="sale.id" :class="{ selected: detail?.id === sale.id }">
+                <td>{{ time(sale.creada_en) }}</td>
+                <td>{{ sale.cajero.nombre }}</td>
+                <td><PayMethod :method="sale.metodo_pago" :label="paymentLabel(sale)" /></td>
+                <td><span class="chip" :class="sale.estado">{{ statusLabel[sale.estado] ?? sale.estado }}</span></td>
+                <td class="money">{{ formatMoney(sale.total) }}</td>
+                <td class="action"><button type="button" class="ghost sm" @click="toggleDetail(sale.id)">{{ detail?.id === sale.id ? 'Ocultar detalle' : 'Ver detalle' }}</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <div v-if="(sales.data.value?.meta.total ?? 0) > 10" class="pager">
           <label>
             Mostrar
@@ -191,7 +197,9 @@ watch([estado, fecha, pageSize], () => {
 .filters { display: flex; gap: 1rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
 .filters label { display: grid; gap: 0.25rem; }
 table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--border); }
+th, td { text-align: left; padding: 0.65rem 0.5rem; border-bottom: 1px solid var(--border); }
+td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.action { text-align: right; }
 tr.selected { background: var(--verde-suave); }
 .chip.anulada { background: #fde2e2; color: var(--danger); }
 .chip.abierta { background: #fff1e0; color: var(--naranja-fuerte); }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import PasswordInput from '@/components/PasswordInput.vue'
 import PagerBar from '@/components/PagerBar.vue'
 import StateBox from '@/components/StateBox.vue'
@@ -67,6 +68,18 @@ async function openAccount() {
 
 function changeRole(member: StaffMember, rol: string) {
   void act(() => changeStaffAccess(member.id, { rol }), `Rol de ${member.nombre} cambiado. Debe volver a iniciar sesión.`)
+}
+
+// Turning an account off closes its sessions, so it asks first; turning it back on does not.
+const deactivating = ref<StaffMember | null>(null)
+function askToggle(member: StaffMember) {
+  if (member.activo) deactivating.value = member
+  else toggleActive(member)
+}
+function confirmDeactivate() {
+  const member = deactivating.value
+  deactivating.value = null
+  if (member) toggleActive(member)
 }
 
 function toggleActive(member: StaffMember) {
@@ -155,7 +168,7 @@ function removeRole(role: StaffRole) {
                     :class="{ danger: member.activo }"
                     type="button"
                     :disabled="busy || member.id === session.user?.id"
-                    @click="toggleActive(member)"
+                    @click="askToggle(member)"
                   >
                     {{ member.activo ? 'Desactivar' : 'Activar' }}
                   </button>
@@ -186,16 +199,11 @@ function removeRole(role: StaffRole) {
           </select>
         </label>
         <button class="primary" type="submit" :disabled="busy">Crear cuenta</button>
-        <p class="muted small">La persona entra con la contraseña temporal y el sistema le pide cambiarla.</p>
       </form>
     </section>
 
     <section class="card">
       <h2>Roles</h2>
-      <p class="muted">
-        Los cuatro roles por defecto no se pueden cambiar. Puede crear otros eligiendo sus permisos; un rol que alguien
-        tiene asignado no se puede eliminar.
-      </p>
       <StateBox :loading="roles.loading.value && !roles.data.value" :error="roles.error.value" @retry="roles.run">
         <ul class="roles">
           <li v-for="role in roleOptions" :key="role.id">
@@ -234,6 +242,14 @@ function removeRole(role: StaffRole) {
       </form>
     </section>
   </div>
+  <ConfirmDialog
+    v-if="deactivating"
+    title="¿Desactivar esta cuenta?"
+    :message="`${deactivating.nombre} no podrá entrar y se cerrarán sus sesiones abiertas. Puede activarla de nuevo cuando quiera.`"
+    confirm-label="Sí, desactivar"
+    @confirm="confirmDeactivate"
+    @cancel="deactivating = null"
+  />
 </template>
 
 <style scoped>
