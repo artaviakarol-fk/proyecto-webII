@@ -104,7 +104,7 @@ async function salir() {
 </script>
 
 <template>
-  <header v-if="showChrome" class="site-header">
+  <header v-if="showChrome" class="site-header" :class="{ 'with-side': sideMenu }">
     <div class="header-inner">
       <BrandLogo :size="34" />
       <nav v-if="!sideMenu" class="nav-list" aria-label="Secciones">

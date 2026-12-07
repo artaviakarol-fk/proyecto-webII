@@ -212,6 +212,12 @@ table :is(th, td).money + :is(th, td) { padding-left: 1.4rem; }
   .side-nav { flex: 0 0 var(--side-w); flex-direction: column; flex-wrap: nowrap; gap: 0.15rem; padding: 1rem 0.7rem; background: none; border-bottom: 0; align-self: flex-start; position: sticky; top: 0; max-height: 100vh; overflow-y: auto; }
   .side-nav .nav-link { display: flex; border-radius: var(--r-sm); padding: 0.55rem 0.8rem; }
 }
+/* The name of the app is centered over the column of the menu, so both read as one block. */
+@media (min-width: 1280px) {
+  .site-header.with-side { --side-w: 13rem; }
+  .site-header.with-side .header-inner { max-width: none; padding-left: 0; }
+  .site-header.with-side .brand { width: var(--side-w); justify-content: center; }
+}
 /* Medium screens: the column folds to the icons, with the name under each one, to leave room for the page. */
 @media (min-width: 1000px) and (max-width: 1279px) {
   .app-body.with-side { --side-w: 5.5rem; }
@@ -281,7 +287,8 @@ html[data-contrast] .lhero h1, html[data-contrast] .lhero-sub { color: #ffe600; 
 .lcard { width: min(440px, 100%); display: grid; gap: 0.8rem; }
 .lcard h2 { font-size: 1.6rem; margin-bottom: 0; }
 .lcard > p { color: var(--suave); margin: 0; }
-.ltabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; padding: 0.3rem; background: var(--arena-suave); border-radius: var(--r-md); }
+.ltabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; padding: 0.3rem; background: var(--arena-suave); border: 1.5px solid #d3bfa6; border-radius: var(--r-md); }
+[data-theme='dark'] .ltabs { border-color: rgba(245, 242, 235, 0.25); }
 .ltabs button { border: 0; border-radius: 9px; padding: 0.55rem; font-weight: 700; color: var(--suave); }
 [data-theme='dark'] .ltabs button { color: #74c69d; }
 .ltabs button.on, [data-theme='dark'] .ltabs button.on { background: var(--bg-card); color: var(--naranja-fuerte); box-shadow: var(--sh-sm); }
