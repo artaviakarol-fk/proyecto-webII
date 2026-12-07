@@ -240,7 +240,7 @@ onMounted(products.run)
         </StateBox>
       </section>
 
-      <section class="card">
+      <section class="card ticket">
         <h1>Venta actual</h1>
         <p v-if="confirmation" class="ok" role="status">{{ confirmation }}</p>
         <StateBox :empty="cart.length === 0" empty-text="Agregue productos para iniciar la venta.">
@@ -258,7 +258,7 @@ onMounted(products.run)
               <button type="button" aria-label="Quitar" @click="remove(l.product.id)">✕</button>
             </li>
           </ul>
-          <p class="total">Total: {{ formatMoney(total) }}</p>
+          <p class="total"><span>Total</span> <span>{{ formatMoney(total) }}</span></p>
 
           <label>
             Método de pago
@@ -404,6 +404,18 @@ ul {
 .products li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 6rem 6.5rem;
+  padding: 0.45rem 0.4rem;
+  border-radius: var(--r-sm);
+}
+.products li:hover {
+  background: var(--arena-suave);
+}
+.products li small {
+  display: block;
+  font-size: 0.75rem;
+}
+.products .price {
+  font-weight: 800;
 }
 .products .price {
   text-align: center;

@@ -92,7 +92,7 @@ async function salir() {
 <template>
   <header v-if="showChrome" class="site-header">
     <div class="header-inner">
-      <BrandLogo :size="34" />
+      <BrandLogo :size="34" light />
       <nav class="nav-list" aria-label="Secciones">
         <RouterLink v-if="session.can('plataforma')" class="nav-link" :to="{ name: 'plataforma' }">Negocios</RouterLink>
         <RouterLink v-if="session.can('comprar')" class="nav-link" :to="{ name: 'tienda' }">Tienda</RouterLink>
