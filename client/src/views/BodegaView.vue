@@ -277,10 +277,6 @@ onMounted(() => Promise.all([products.run(), expired.run(), restock.run()]))
             </select>
           </label>
         </div>
-        <p class="muted">
-          Según lo vendido, estos son los productos que se acaban y cuántas unidades pedir para
-          cubrir 14 días.
-        </p>
 
         <StateBox
           :loading="restock.loading.value && !restock.data.value"
@@ -387,7 +383,6 @@ onMounted(() => Promise.all([products.run(), expired.run(), restock.run()]))
     <div v-show="tab === 'vencidos'" role="tabpanel">
       <section class="card expired-card">
         <h2>Vencidos en el estante</h2>
-        <p class="muted">Siguen contados en el stock, pero no se pueden vender.</p>
         <p v-if="expiredList.length === 0" class="muted">No hay unidades vencidas.</p>
         <div v-else class="table-wrap">
           <table>
@@ -516,7 +511,7 @@ table {
 th,
 td {
   text-align: left;
-  padding: 0.45rem 0.5rem;
+  padding: 0.65rem 0.5rem;
   border-bottom: 1px solid var(--border);
 }
 .chip.agotado {

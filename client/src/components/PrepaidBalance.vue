@@ -39,7 +39,7 @@ onMounted(statement.run)
 
 <style scoped>
 .prepaid { position: relative; }
-.chip-saldo { background: var(--verde-suave); color: var(--verde-oscuro); border: 0; border-radius: var(--r-lg); padding: 0.4rem 0.9rem; }
+.chip-saldo { background: var(--verde-suave); color: var(--verde-oscuro); border: 0; border-radius: var(--r-pill); padding: 0.4rem 0.9rem; }
 .history { position: absolute; right: 0; top: calc(100% + 0.4rem); width: min(360px, 90vw); z-index: 5; }
 ul { list-style: none; margin: 0; padding: 0; }
 li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid var(--border); }

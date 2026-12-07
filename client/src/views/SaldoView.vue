@@ -35,7 +35,6 @@ async function topUp() {
   <div class="saldo">
     <form class="card block" aria-label="Recargar saldo" @submit.prevent="topUp">
       <h1>Recargar saldo</h1>
-      <p class="muted">El cliente paga en efectivo y el monto queda en su saldo para comprar en la tienda en línea.</p>
       <label>
         Correo del cliente
         <input v-model="correo" type="email" required autocomplete="off" placeholder="cliente@correo.com" />

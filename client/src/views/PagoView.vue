@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
+import MoneyFigure from '@/components/MoneyFigure.vue'
 import StateBox from '@/components/StateBox.vue'
 import { useAsync } from '@/composables/useAsync'
 import { buy, buyWithBalance, getPrepaidStatement, listGateways } from '@/services/api'
@@ -270,7 +271,7 @@ async function pay() {
             <b>{{ formatMoney(item.subtotal) }}</b>
           </div>
           <div class="tot">
-            <div class="big"><span>Total</span><span>{{ formatMoney(reservations.total) }}</span></div>
+            <div class="big"><span>Total</span><span><MoneyFigure :value="reservations.total" /></span></div>
           </div>
           <button
             class="primary full lg"

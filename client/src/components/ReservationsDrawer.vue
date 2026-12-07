@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 
+import MoneyFigure from '@/components/MoneyFigure.vue'
 import StateBox from '@/components/StateBox.vue'
 import { useNow } from '@/composables/useNow'
 import { useReservationsStore } from '@/stores/reservations'
@@ -47,7 +48,7 @@ async function goToPay() {
         </StateBox>
       </div>
       <div class="df">
-        <div class="big"><span>Total</span><span>{{ formatMoney(reservations.total) }}</span></div>
+        <div class="big"><span>Total</span><span><MoneyFigure :value="reservations.total" /></span></div>
         <p class="muted">Las unidades se guardan 15 minutos; después vuelven a la tienda.</p>
         <button class="primary full lg" type="button" :disabled="reservations.items.length === 0" @click="goToPay">
           Continuar al pago
