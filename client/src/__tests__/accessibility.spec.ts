@@ -16,14 +16,15 @@ describe('accessibility menu', () => {
     expect(w.find('.acc-panel').exists()).toBe(false)
     await w.find('.acc-toggle').trigger('click')
     expect(w.find('.acc-panel').exists()).toBe(true)
-    expect(w.findAll('.acc-opt')).toHaveLength(8)
+    // Without speech in the test browser: dark mode, contrast, legible letter and pausing the animations.
+    expect(w.findAll('.acc-opt')).toHaveLength(4)
     w.unmount()
   })
 
-  it('makes the text bigger in steps and remembers it', async () => {
+  it('changes the size of the text and remembers it', async () => {
     const w = mount(AccessibilityMenu)
     await w.find('.acc-toggle').trigger('click')
-    await w.find('[aria-label="Letra más grande"]').trigger('click')
+    await w.find('[aria-label="Texto al 115%"]').trigger('click')
     expect(document.documentElement.style.fontSize).toBe('115%')
     expect(localStorage.getItem('minisuper.textScale')).toBe('115')
   })
@@ -31,28 +32,29 @@ describe('accessibility menu', () => {
   it('turns an aid on and marks it as pressed', async () => {
     const w = mount(AccessibilityMenu)
     await w.find('.acc-toggle').trigger('click')
-    const contrast = w.findAll('.acc-opt').find((b) => b.text() === 'Alto contraste')!
+    const contrast = w.findAll('.acc-opt').find((b) => b.find('b').text() === 'Alto contraste')!
     await contrast.trigger('click')
     expect(document.documentElement.dataset.contrast).toBe('')
-    expect(contrast.attributes('aria-pressed')).toBe('true')
+    expect(contrast.attributes('aria-checked')).toBe('true')
   })
 
   it('never paints dark theme and high contrast at the same time', async () => {
     const w = mount(AccessibilityMenu)
     await w.find('.acc-toggle').trigger('click')
-    await w.findAll('.acc-opt').find((b) => b.text() === 'Alto contraste')!.trigger('click')
-    await w.findAll('.acc-opt').find((b) => b.text() === 'Modo oscuro')!.trigger('click')
+    await w.findAll('.acc-opt').find((b) => b.find('b').text() === 'Alto contraste')!.trigger('click')
+    await w.findAll('.acc-opt').find((b) => b.find('b').text() === 'Modo oscuro')!.trigger('click')
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(document.documentElement.dataset.contrast).toBeUndefined()
   })
 
-  it('puts everything back with Restablecer todo', async () => {
+  it('puts everything back with Restablecer', async () => {
     const w = mount(AccessibilityMenu)
     await w.find('.acc-toggle').trigger('click')
-    await w.findAll('.acc-opt').find((b) => b.text() === 'Guía de lectura')!.trigger('click')
-    expect(w.find('.reading-guide').exists()).toBe(true)
+    await w.findAll('.acc-opt').find((b) => b.find('b').text() === 'Pausar animaciones')!.trigger('click')
+    await w.find('[aria-label="Texto al 130%"]').trigger('click')
+    expect(document.documentElement.dataset.still).toBe('')
     await w.find('.acc-reset').trigger('click')
-    expect(w.find('.reading-guide').exists()).toBe(false)
+    expect(document.documentElement.dataset.still).toBeUndefined()
     expect(document.documentElement.style.fontSize).toBe('')
   })
 })
