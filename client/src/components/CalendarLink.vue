@@ -102,7 +102,7 @@ onMounted(load)
 </template>
 
 <style scoped>
-.cal { display: grid; gap: 0.6rem; }
+.cal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
 .connect { display: grid; gap: 0.6rem; }
 .connect ol { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
 .connect label { display: grid; gap: 0.25rem; }

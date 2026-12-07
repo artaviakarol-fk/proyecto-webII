@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 
+import DayInput from '@/components/DayInput.vue'
 import StateBox from '@/components/StateBox.vue'
 import { useAsync } from '@/composables/useAsync'
 import { dailyClosing } from '@/services/api'
@@ -29,7 +30,7 @@ watch(fecha, run)
 <template>
   <section class="card">
     <h1>Cierre diario</h1>
-    <label>Fecha <input v-model="fecha" type="date" /></label>
+    <label>Fecha <DayInput v-model="fecha" /></label>
     <StateBox
       :loading="loading"
       :error="error"
@@ -59,14 +60,13 @@ watch(fecha, run)
             </tr>
           </tbody>
         </table>
-        <p class="muted nota">Las recargas son efectivo que entró a la caja, pero no son ventas: no suman al total.</p>
       </div>
     </StateBox>
   </section>
 </template>
 
 <style scoped>
-table { border-collapse: collapse; min-width: 320px; margin-top: 0.5rem; }
+table { border-collapse: collapse; width: min(100%, 360px); margin-top: 0.5rem; }
 th { text-align: left; padding: 0.4rem 1rem 0.4rem 0; }
 td { text-align: right; }
 .total { border-top: 2px solid var(--border); font-weight: 700; }

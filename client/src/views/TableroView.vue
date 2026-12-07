@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
+import MoneyFigure from '@/components/MoneyFigure.vue'
+import PayMethod from '@/components/PayMethod.vue'
 import StateBox from '@/components/StateBox.vue'
 import { useAsync } from '@/composables/useAsync'
 import { getSale, liveBoard } from '@/services/api'
@@ -49,9 +51,9 @@ const cards = computed(() =>
   data.value
     ? [
         { label: 'Ventas cobradas hoy', value: String(data.value.ventas_cobradas) },
-        { label: 'Total vendido hoy', value: formatMoney(data.value.total_ventas) },
+        { label: 'Total vendido hoy', value: formatMoney(data.value.total_ventas), amount: data.value.total_ventas },
         { label: 'Reservas activas', value: String(data.value.reservas_activas) },
-        { label: 'Fiado pendiente', value: formatMoney(data.value.fiado_pendiente) },
+        { label: 'Fiado pendiente', value: formatMoney(data.value.fiado_pendiente), amount: data.value.fiado_pendiente },
       ]
     : [],
 )
@@ -133,7 +135,7 @@ onBeforeUnmount(() => {
         <div v-if="data" class="kpis">
           <div v-for="c in cards" :key="c.label" class="kpi">
             <span class="muted">{{ c.label }}</span>
-            <strong>{{ c.value }}</strong>
+            <strong><MoneyFigure v-if="c.amount !== undefined" :value="c.amount" /><template v-else>{{ c.value }}</template></strong>
           </div>
         </div>
       </StateBox>
@@ -144,43 +146,48 @@ onBeforeUnmount(() => {
         <section class="card" aria-label="Últimas ventas">
           <h2>Últimas ventas</h2>
           <p v-if="data.ultimas_ventas.length === 0" class="muted">Todavía no hay ventas hoy.</p>
-          <table v-else>
-            <thead>
-              <tr><th>Hora</th><th>Cajero</th><th class="num">Total</th><th>Pago</th><th></th></tr>
-            </thead>
-            <tbody>
-              <template v-for="v in data.ultimas_ventas" :key="v.venta_id">
-                <tr :class="{ anulada: v.estado === 'anulada', abierta: openSaleId === v.venta_id }">
-                  <td class="muted">{{ time(v.momento) }}</td>
-                  <td>{{ v.cajero }}</td>
-                  <td class="num">{{ formatMoney(v.total) }}</td>
-                  <td>{{ v.estado === 'anulada' ? 'Anulada' : (METHOD_TEXT[v.metodo_pago] ?? v.metodo_pago) }}</td>
-                  <td class="action">
-                    <button type="button" class="sm" @click="toggleDetail(v.venta_id)">
-                      {{ openSaleId === v.venta_id ? 'Ocultar detalle' : 'Ver detalle' }}
-                    </button>
-                  </td>
-                </tr>
-                <tr v-if="openSaleId === v.venta_id" class="detail">
-                  <td colspan="5">
-                    <p v-if="detailLoading" class="muted" role="status">Cargando…</p>
-                    <p v-else-if="detailError" class="error-text" role="alert">{{ detailError }}</p>
-                    <template v-else-if="saleDetail">
-                      <ul class="lines">
-                        <li v-for="line in saleDetail.lineas" :key="line.producto_id">
-                          {{ line.cantidad }} × {{ line.nombre }} <span>{{ formatMoney(line.subtotal) }}</span>
-                        </li>
-                      </ul>
-                      <p class="muted">
-                        Cobro: {{ paymentLabel(saleDetail) }}
-                        <template v-if="saleDetail.referencia_pago"> · Referencia {{ saleDetail.referencia_pago }}</template>
-                      </p>
-                    </template>
-                  </td>
-                </tr>
-              </template>
-            </tbody>
-          </table>
+          <div v-else class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Hora</th><th>Cajero</th><th class="money">Total</th><th>Pago</th><th></th></tr>
+              </thead>
+              <tbody>
+                <template v-for="v in data.ultimas_ventas" :key="v.venta_id">
+                  <tr :class="{ anulada: v.estado === 'anulada', abierta: openSaleId === v.venta_id }">
+                    <td class="muted">{{ time(v.momento) }}</td>
+                    <td>{{ v.cajero }}</td>
+                    <td class="money">{{ formatMoney(v.total) }}</td>
+                    <td>
+                      <template v-if="v.estado === 'anulada'">Anulada</template>
+                      <PayMethod v-else :method="v.metodo_pago" :label="METHOD_TEXT[v.metodo_pago] ?? v.metodo_pago" />
+                    </td>
+                    <td class="action">
+                      <button type="button" class="ghost sm" @click="toggleDetail(v.venta_id)">
+                        {{ openSaleId === v.venta_id ? 'Ocultar detalle' : 'Ver detalle' }}
+                      </button>
+                    </td>
+                  </tr>
+                  <tr v-if="openSaleId === v.venta_id" class="detail">
+                    <td colspan="5">
+                      <p v-if="detailLoading" class="muted" role="status">Cargando…</p>
+                      <p v-else-if="detailError" class="error-text" role="alert">{{ detailError }}</p>
+                      <template v-else-if="saleDetail">
+                        <ul class="lines">
+                          <li v-for="line in saleDetail.lineas" :key="line.producto_id">
+                            {{ line.cantidad }} × {{ line.nombre }} <span>{{ formatMoney(line.subtotal) }}</span>
+                          </li>
+                        </ul>
+                        <p class="muted">
+                          Cobro: {{ paymentLabel(saleDetail) }}
+                          <template v-if="saleDetail.referencia_pago"> · Referencia {{ saleDetail.referencia_pago }}</template>
+                        </p>
+                      </template>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section class="card" aria-label="Stock bajo">
@@ -200,9 +207,9 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="row single">
-        <section class="card" aria-label="Actividad">
+        <section class="card activity" :class="{ quiet: feed.length === 0 }" aria-label="Actividad">
           <h2>Actividad en vivo</h2>
-          <p v-if="feed.length === 0" class="muted">Aquí aparece lo que pase en la caja y en la tienda mientras mira.</p>
+          <p v-if="feed.length === 0" class="muted">Sin novedades por ahora: aquí aparece lo que pase en la caja y en la tienda.</p>
           <ul v-else class="feed">
             <li v-for="f in feed" :key="f.id">
               <span class="muted">{{ time(f.at) }}</span> {{ f.text }}
@@ -222,7 +229,7 @@ onBeforeUnmount(() => {
 .en-vivo .punto { background: #1f9d55; }
 .sin-conexion .punto { background: #d9534f; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem; margin-top: 1rem; }
-.kpi { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; }
+.kpi { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.85rem 0.9rem; border: 1px solid var(--border-soft); border-radius: var(--r-md); background: var(--bg-field); }
 .kpi strong { font-size: 1.4rem; }
 .row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
 .row.single { grid-template-columns: minmax(0, 1fr); }
@@ -241,7 +248,7 @@ h2 { font-size: 1.05rem; margin-bottom: 0.2rem; }
 
 table { border-collapse: collapse; width: 100%; }
 th { text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--suave); }
-th, td { padding: 0.4rem 0.4rem 0.4rem 0; border-bottom: 1px solid var(--border); }
+th, td { padding: 0.6rem 0.4rem 0.6rem 0; border-bottom: 1px solid var(--border); }
 .num { text-align: center; }
 .action { text-align: right; white-space: nowrap; }
 .anulada { text-decoration: line-through; opacity: 0.7; }
@@ -254,4 +261,9 @@ tr.abierta { background: var(--verde-suave); }
 @media (max-width: 900px) {
   .row, .row.single { grid-template-columns: minmax(0, 1fr); }
 }
+.activity.quiet { display: flex; align-items: center; gap: 0.4rem 1rem; flex-wrap: wrap; padding-block: 0.7rem; }
+.activity.quiet h2 { margin: 0; font-size: 1rem; }
+.activity.quiet p { margin: 0; font-size: 0.85rem; }
+/* Five short columns in a narrow card: it only slides once the card is really narrow. */
+.table-wrap > table { min-width: 440px; }
 </style>

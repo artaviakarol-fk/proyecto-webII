@@ -79,7 +79,6 @@ async function submit() {
     <p v-if="tab === 'cliente'" class="center">
       ¿Primera vez? <RouterLink :to="registroLink">Crear cuenta de cliente</RouterLink>
     </p>
-    <p v-else class="muted center">Las cuentas del personal las crea el administrador de cada negocio.</p>
   </AuthLayout>
 </template>
 

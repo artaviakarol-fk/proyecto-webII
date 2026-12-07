@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import OperationsCard from '@/components/OperationsCard.vue'
 import PasswordInput from '@/components/PasswordInput.vue'
 import StateBox from '@/components/StateBox.vue'
@@ -60,6 +61,18 @@ async function open() {
 }
 
 // --- Apagar o encender ---
+// Turning a negocio off locks out all its staff and its clientes, so it asks first.
+const turningOff = ref<Tenant | null>(null)
+function askToggle(tenant: Tenant) {
+  if (tenant.estado === 'activo') turningOff.value = tenant
+  else toggle(tenant)
+}
+function confirmTurnOff() {
+  const tenant = turningOff.value
+  turningOff.value = null
+  if (tenant) toggle(tenant)
+}
+
 function toggle(tenant: Tenant) {
   const activo = tenant.estado !== 'activo'
   void act(
@@ -88,10 +101,6 @@ async function registerPayment() {
 <template>
   <div class="plataforma">
     <h1>Negocios de la plataforma</h1>
-    <p class="muted">
-      Aquí se ven los negocios, quién los administra y su plan. Los datos de cada negocio (ventas, clientes, fiado,
-      inventario) no se ven desde la plataforma.
-    </p>
     <p v-if="message" class="note" role="status">{{ message }}</p>
     <p v-if="error" class="note bad" role="alert">{{ error }}</p>
 
@@ -137,7 +146,7 @@ async function registerPayment() {
                 </td>
                 <td><div class="actions">
                   <button class="sm" type="button" :disabled="busy" @click="paying = tenant">Registrar pago</button>
-                  <button class="sm" :class="{ danger: tenant.estado === 'activo' }" type="button" :disabled="busy" @click="toggle(tenant)">
+                  <button class="sm" :class="{ danger: tenant.estado === 'activo' }" type="button" :disabled="busy" @click="askToggle(tenant)">
                     {{ tenant.estado === 'activo' ? 'Apagar' : 'Encender' }}
                   </button>
                 </div></td>
@@ -185,12 +194,19 @@ async function registerPayment() {
         <div class="actions start">
           <button class="primary" type="submit" :disabled="busy">Abrir negocio</button>
         </div>
-        <p class="muted small">El negocio empieza con 5 días de prueba. Quien lo administra debe cambiar la contraseña al entrar.</p>
       </form>
     </section>
 
     <OperationsCard />
   </div>
+  <ConfirmDialog
+    v-if="turningOff"
+    title="¿Apagar este negocio?"
+    :message="`Nadie de “${turningOff.nombre}” podrá entrar, ni su personal ni sus clientes. Sus datos se conservan y puede encenderlo otra vez.`"
+    confirm-label="Sí, apagar"
+    @confirm="confirmTurnOff"
+    @cancel="turningOff = null"
+  />
 </template>
 
 <style scoped>

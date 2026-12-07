@@ -6,11 +6,7 @@ export type Theme = 'light' | 'dark'
 export interface Aids {
   contrast: boolean
   legible: boolean
-  spacing: boolean
-  links: boolean
-  cursor: boolean
   still: boolean
-  guide: boolean
   speech: boolean
 }
 
@@ -49,7 +45,7 @@ function savedScale(): number {
 }
 
 function savedAids(): Aids {
-  const none: Aids = { contrast: false, legible: false, spacing: false, links: false, cursor: false, still: false, guide: false, speech: false }
+  const none: Aids = { contrast: false, legible: false, still: false, speech: false }
   try {
     const parsed: unknown = JSON.parse(read(AIDS_KEY) ?? '{}')
     if (typeof parsed !== 'object' || parsed === null) return none
@@ -85,12 +81,11 @@ export function setTheme(value: Theme): void {
   applyAppearance()
 }
 
-/** One step bigger (1) or smaller (-1). */
-export function stepTextScale(step: 1 | -1): void {
-  const index = TEXT_SCALES.indexOf(textScale.value as (typeof TEXT_SCALES)[number])
-  const next = TEXT_SCALES[Math.min(TEXT_SCALES.length - 1, Math.max(0, index + step))] ?? 100
-  textScale.value = next
-  write(SCALE_KEY, String(next))
+/** Chooses one of the sizes of TEXT_SCALES. */
+export function setTextScale(scale: number): void {
+  if (!TEXT_SCALES.includes(scale as (typeof TEXT_SCALES)[number])) return
+  textScale.value = scale
+  write(SCALE_KEY, String(scale))
   applyAppearance()
 }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import MoneyFigure from '@/components/MoneyFigure.vue'
 import PagerBar from '@/components/PagerBar.vue'
 import StateBox from '@/components/StateBox.vue'
 import { useAsync } from '@/composables/useAsync'
@@ -175,14 +176,33 @@ watch(method, (m) => {
   resetRegisterPayment()
   if (m === 'fiado' && !customers.data.value) void customers.run()
 })
-onMounted(products.run)
+// Keyboard of the till: F2 goes to the search (or the barcode reader), F4 charges the sale.
+const searchInput = ref<HTMLInputElement | null>(null)
+function onShortcut(event: KeyboardEvent) {
+  if (event.key === 'F2') {
+    event.preventDefault()
+    searchInput.value?.focus()
+    searchInput.value?.select()
+  } else if (event.key === 'F4') {
+    event.preventDefault()
+    if (canPay.value) void pay()
+  }
+}
+
+onMounted(() => {
+  void products.run()
+  document.addEventListener('keydown', onShortcut)
+})
+onBeforeUnmount(() => document.removeEventListener('keydown', onShortcut))
 </script>
 
 <template>
   <div class="layout">
     <section class="card">
       <h1>Productos</h1>
-      <input v-model="search" type="search" placeholder="Buscar producto…" />
+      <span class="search-box" data-key="F2">
+        <input ref="searchInput" v-model="search" type="search" placeholder="Buscar producto o escanear código…" aria-keyshortcuts="F2" />
+      </span>
       <StateBox
         :loading="products.loading.value"
         :error="products.error.value"
@@ -191,10 +211,11 @@ onMounted(products.run)
         @retry="products.run"
       >
         <ul class="products">
-          <li v-for="p in productsPager.visible.value" :key="p.id">
-            <span
-              >{{ p.nombre }} <small class="muted">{{ p.codigo }}</small></span
-            >
+          <li v-for="p in productsPager.visible.value" :key="p.id" :class="{ 'sold-out': p.agotado }">
+            <span class="pname">
+              {{ p.nombre }}
+              <small class="code">{{ p.codigo }}</small>
+            </span>
             <span class="price">{{ formatMoney(p.precio_venta) }}</span>
             <button type="button" :disabled="p.agotado" @click="add(p)">
               {{ p.agotado ? 'Agotado' : 'Agregar' }}
@@ -240,7 +261,7 @@ onMounted(products.run)
         </StateBox>
       </section>
 
-      <section class="card">
+      <section class="card current-sale">
         <h1>Venta actual</h1>
         <p v-if="confirmation" class="ok" role="status">{{ confirmation }}</p>
         <StateBox :empty="cart.length === 0" empty-text="Agregue productos para iniciar la venta.">
@@ -258,7 +279,7 @@ onMounted(products.run)
               <button type="button" aria-label="Quitar" @click="remove(l.product.id)">✕</button>
             </li>
           </ul>
-          <p class="total">Total: {{ formatMoney(total) }}</p>
+          <p class="total">Total: <MoneyFigure :value="total" /></p>
 
           <label>
             Método de pago
@@ -343,7 +364,7 @@ onMounted(products.run)
           </div>
 
           <p v-if="submitError" class="error-text" role="alert">{{ submitError }}</p>
-          <button class="primary" type="button" :disabled="!canPay" @click="pay">
+          <button class="primary" type="button" data-key="F4" aria-keyshortcuts="F4" :disabled="!canPay" @click="pay">
             {{ submitting ? 'Procesando…' : 'Cobrar' }}
           </button>
         </StateBox>
@@ -383,6 +404,13 @@ textarea {
   .layout {
     grid-template-columns: 1fr;
   }
+  /* Stacked, the current sale goes first so the total and Cobrar are always in view. */
+  .side {
+    display: contents;
+  }
+  .current-sale {
+    order: -1;
+  }
 }
 input[type='search'] {
   width: 100%;
@@ -401,17 +429,58 @@ ul {
   padding: 0.35rem 0;
   border-bottom: 1px solid var(--border);
 }
+.cart li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+.cart li > span:not(:first-child) {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .products li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 6rem 6.5rem;
 }
 .products .price {
-  text-align: center;
+  text-align: right;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .qty {
   width: 4.5rem;
+}
+.pname {
+  display: grid;
+  gap: 0.05rem;
+  line-height: 1.25;
+}
+.code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.75rem;
+  color: var(--suave);
+  letter-spacing: 0.02em;
+}
+/* What cannot be sold steps back, so the eye finds the products that can. */
+.sold-out {
+  opacity: 0.55;
+}
+.sold-out .pname {
+  text-decoration: line-through;
+  text-decoration-color: var(--suave);
+}
+.search-box {
+  position: relative;
+  display: block;
+}
+.search-box input {
+  padding-right: 3.2rem;
+}
+.search-box::after {
+  position: absolute;
+  right: 0.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 .total {
   font-size: 1.2rem;
