@@ -6,6 +6,7 @@ use App\Providers\AppServiceProvider;
 use Src\Billing\Payments\Infrastructure\PaymentsServiceProvider;
 use Src\Credit\Customers\Infrastructure\CustomersServiceProvider;
 use Src\Credit\Prepaid\Infrastructure\PrepaidServiceProvider;
+use Src\Credit\Whatsapp\Infrastructure\WhatsappServiceProvider;
 use Src\Identity\StaffRoles\Infrastructure\StaffRolesServiceProvider;
 use Src\Identity\Users\Infrastructure\UsersServiceProvider;
 use Src\Inventory\Expirations\Infrastructure\ExpirationsServiceProvider;
@@ -44,6 +45,7 @@ return [
     PaymentsServiceProvider::class,
     CustomersServiceProvider::class,
     PrepaidServiceProvider::class,
+    WhatsappServiceProvider::class,
     SaleDraftsServiceProvider::class,
     PurchasesServiceProvider::class,
     TenantsServiceProvider::class,

@@ -64,6 +64,16 @@ return [
         'lock_store' => env('GEMINI_LOCK_STORE', 'file'),
     ],
 
+    // Extra #35: WhatsApp con el número del negocio vinculado con un código QR (paquete kstmostofa/laravel-whatsapp).
+    'whatsapp' => [
+        // Nombre de la sesión del número vinculado con el código QR.
+        'session' => env('WHATSAPP_SESSION', 'main'),
+        // Negocio al que atiende ese número: solo sus clientes reciben avisos y consultan su saldo.
+        'negocio_id' => env('WHATSAPP_NEGOCIO_ID'),
+        // Consultas que un mismo número puede hacer en una hora; las demás no se responden.
+        'queries_per_hour' => (int) env('WHATSAPP_QUERIES_PER_HOUR', 10),
+    ],
+
     // Extra #36: los pedidos a proveedores en el Google Calendar del negocio, con una cuenta de servicio de Google.
     'google_calendar' => [
         // Llave JSON de la cuenta de servicio. Nunca se sube al repositorio: storage/app está en .gitignore.
