@@ -75,9 +75,12 @@ async function topUp() {
 .quick { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .ok { color: var(--verde-medio); font-weight: 600; margin: 0; }
 table { border-collapse: collapse; width: 100%; margin-top: 0.5rem; }
-th { text-align: left; font-weight: 400; padding: 0.35rem 0; }
-td { text-align: right; }
-.total { border-top: 2px solid var(--border); font-weight: 700; }
+/* The lines go on the rows, not on the cells, so they reach both edges of the card. */
+tr { border-bottom: 1px solid var(--border); }
+th, td { border-bottom: 0; padding: 0.55rem 0; }
+th { text-align: left; font-weight: 400; }
+td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.total { font-weight: 700; }
 .total th { font-weight: 700; }
 @media (max-width: 800px) { .saldo { grid-template-columns: 1fr; } }
 </style>
