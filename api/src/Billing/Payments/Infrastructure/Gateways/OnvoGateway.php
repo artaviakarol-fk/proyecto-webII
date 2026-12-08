@@ -43,6 +43,9 @@ final readonly class OnvoGateway implements PaymentGateway
 
     private const int STATUS_PAUSE_MILLISECONDS = 200;
 
+    /** ONVO asks to refuse a signed delivery whose time is more than five minutes away from the one of the server. */
+    private const int SIGNATURE_TOLERANCE_SECONDS = 300;
+
     /** Only test keys are accepted while the course lasts: no real money is ever charged. */
     private const string TEST_KEY_PREFIX = 'onvo_test_';
 
@@ -171,26 +174,43 @@ final readonly class OnvoGateway implements PaymentGateway
         return $this->refundResultOf($body);
     }
 
-    /** ONVO sends the secret of the webhook in the X-Webhook-Secret header; it is compared in constant time. */
+    /**
+     * ONVO signs every delivery in X-Onvo-Signature: "t=<unix seconds>,v1=<hex>", where v1 is the HMAC-SHA256 of
+     * "<t>.<raw body>" keyed with the whsec_ secret of the endpoint (there can be two v1 while the secret is rotated).
+     * The older endpoints send the secret itself in X-Webhook-Secret, which is still accepted. Whatever the format,
+     * the comparison is in constant time and nothing is accepted without a configured secret.
+     */
     public function verifyWebhook(string $payload, array $headers): bool
     {
+        if ($this->webhookSecret === '') {
+            return false;
+        }
+
+        $signature = $headers['x-onvo-signature'] ?? '';
+
+        if ($signature !== '') {
+            return $this->signatureMatches($payload, $signature);
+        }
+
         $given = $headers['x-webhook-secret'] ?? '';
 
-        return $this->webhookSecret !== '' && $given !== '' && hash_equals($this->webhookSecret, $given);
+        return $given !== '' && hash_equals($this->webhookSecret, $given);
     }
 
     /**
-     * ONVO sends no id for the event, only its type and the payment intent: the pair is the id, so the same event sent
-     * again is the same pair. Only the events of a payment intent matter here.
+     * The type and the payment intent make the id of the event, so the same event sent again is the same pair. The
+     * signed format sends the intent in data.object and names the type "payment_intent.*"; the older one sends it in
+     * data and writes "payment-intent.*". Only the events of a payment intent matter here.
      */
     public function parseWebhook(string $payload): ?WebhookEvent
     {
         $event = json_decode($payload, true);
         $type = is_array($event) ? $this->text($event['type'] ?? null) : null;
         $data = is_array($event) ? ($event['data'] ?? null) : null;
-        $intentId = is_array($data) ? $this->text($data['id'] ?? null) : null;
+        $intent = is_array($data) && is_array($data['object'] ?? null) ? $data['object'] : $data;
+        $intentId = is_array($intent) ? $this->text($intent['id'] ?? null) : null;
 
-        if ($type === null || $intentId === null || ! str_starts_with($type, 'payment-intent.')) {
+        if ($type === null || $intentId === null || ! preg_match('/^payment[-_]intent\\./', $type)) {
             return null;
         }
 
@@ -307,6 +327,37 @@ final readonly class OnvoGateway implements PaymentGateway
     }
 
     /** A non-empty text, or null. */
+    /** Whether one of the v1 signatures of the header is the one of this payload, and the delivery is recent. */
+    private function signatureMatches(string $payload, string $header): bool
+    {
+        $timestamp = null;
+        $candidates = [];
+
+        foreach (explode(',', $header) as $part) {
+            [$key, $value] = array_pad(explode('=', trim($part), 2), 2, '');
+
+            if ($key === 't') {
+                $timestamp = $value;
+            } elseif ($key === 'v1') {
+                $candidates[] = strtolower($value);
+            }
+        }
+
+        if ($timestamp === null || ! ctype_digit($timestamp) || abs(now()->getTimestamp() - (int) $timestamp) > self::SIGNATURE_TOLERANCE_SECONDS) {
+            return false;
+        }
+
+        $expected = hash_hmac('sha256', $timestamp.'.'.$payload, $this->webhookSecret);
+
+        foreach ($candidates as $candidate) {
+            if (hash_equals($expected, $candidate)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function text(mixed $value): ?string
     {
         return is_string($value) && $value !== '' ? $value : null;
