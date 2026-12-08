@@ -8,7 +8,7 @@ import { dailyClosing } from '@/services/api'
 import { formatMoney } from '@/utils/money'
 
 const fecha = ref('')
-const { data, loading, error, run } = useAsync(() => dailyClosing(fecha.value || undefined))
+const { data, loading, error, run } = useAsync(() => dailyClosing(fecha.value || undefined), () => `cierre:${fecha.value}`)
 
 const methods = computed(() => {
   const totals = data.value?.totales

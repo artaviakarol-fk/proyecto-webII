@@ -163,6 +163,43 @@ const router = createRouter({
   ],
 })
 
+/** The screens already asked for, so a second account on the same page only downloads what is new for it. */
+const requested = new Set<unknown>()
+
+/**
+ * Once the person is inside, the screens they can open are downloaded in the background, one by one, while the
+ * browser is idle. Without this, each screen is fetched the first time it is opened, and that is the pause felt when
+ * jumping from one menu item to another.
+ */
+export function prefetchScreens(session: GuardSession): void {
+  if (import.meta.env.MODE === 'test') return
+  const loaders = router
+    .getRoutes()
+    .filter((route) => !route.meta.public && (!route.meta.ability || session.can(route.meta.ability)))
+    .map((route) => route.components?.default)
+    .filter((component): component is () => Promise<unknown> => typeof component === 'function' && !requested.has(component))
+  loaders.forEach((loader) => requested.add(loader))
+
+  const next = (index: number): void => {
+    const loader = loaders[index]
+    if (!loader) return
+    loader()
+      .catch(() => undefined)
+      .finally(() => schedule(() => next(index + 1)))
+  }
+  const schedule = (task: () => void): void => {
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(task, { timeout: 1500 })
+    else setTimeout(task, 150)
+  }
+  schedule(() => next(0))
+}
+
+router.afterEach((to) => {
+  if (to.meta.public) return
+  const session = useSessionStore()
+  if (session.isLogged && session.user) prefetchScreens(session)
+})
+
 router.beforeEach(async (to) => {
   const session = useSessionStore()
   await session.restore()

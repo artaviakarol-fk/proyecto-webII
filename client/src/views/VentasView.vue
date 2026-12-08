@@ -14,13 +14,15 @@ const estado = ref<SaleStatus | ''>('')
 const fecha = ref('')
 const page = ref(1)
 const pageSize = ref(15)
-const sales = useAsync(() =>
-  listSales({
-    estado: estado.value || undefined,
-    fecha: fecha.value || undefined,
-    pagina: page.value,
-    porPagina: pageSize.value,
-  }),
+const sales = useAsync(
+  () =>
+    listSales({
+      estado: estado.value || undefined,
+      fecha: fecha.value || undefined,
+      pagina: page.value,
+      porPagina: pageSize.value,
+    }),
+  () => `ventas:${estado.value}:${fecha.value}:${page.value}:${pageSize.value}`,
 )
 
 // The sale the user opened to see its lines, and the one waiting for the "yes, cancel it" confirmation.

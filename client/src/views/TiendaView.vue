@@ -21,8 +21,8 @@ const waitlist = useAsync(listWaitlist)
 const search = ref('')
 const category = ref<string | null>(null)
 const page = ref(1)
-const catalog = useAsync(() => listCatalog(search.value, page.value, category.value))
-const categories = useAsync(listCatalogCategories)
+const catalog = useAsync(() => listCatalog(search.value, page.value, category.value), () => `tienda:catalogo:${search.value}:${page.value}:${category.value}`)
+const categories = useAsync(listCatalogCategories, () => 'tienda:categorias')
 
 // The message a card shows when adding or removing failed, and the card that is waiting for the API.
 const messages = ref<Record<string, string>>({})

@@ -59,6 +59,15 @@ Cargar los dos negocios de demostración (datos ficticios):
 docker compose -f docker-compose.yml -f docker-compose.prod.yml exec api php artisan db:seed --force
 ```
 
+### El cliente web también va en el servidor
+
+Caddy no solo reparte la API: también sirve el **cliente web** (la aplicación de Vue). `Caddy.Dockerfile` lo construye al desplegar (`npm install` y `vite build`) y deja los archivos en `/srv`; el `Caddyfile` manda `/api`, `/docs` y el tablero en vivo a su servicio, y cualquier otra ruta abre `index.html`. Así la aplicación completa queda en `https://<DOMAIN>/` y no hace falta correr nada en la compu para presentar.
+
+- La clave y el dominio del tablero en vivo se toman del `.env` de la raíz (`REVERB_APP_KEY` y `DOMAIN`) al construir; si se cambian, hay que volver a desplegar.
+- El primer despliegue tarda unos minutos más porque construye el cliente.
+- Los clientes nuevos se registran en el negocio de `NEGOCIO_REGISTRO_ID` (opcional en el `.env`; por defecto, Minisúper Teresita de la demostración).
+- WhatsApp (extra) **no** corre en el servidor: usa la sesión QR de una compu.
+
 ## 4. Comprobar
 
 Con el dominio del `.env`:
