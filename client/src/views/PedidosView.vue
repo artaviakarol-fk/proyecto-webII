@@ -8,7 +8,7 @@ import { useAsync } from '@/composables/useAsync'
 import { closeSupplierOrder, listSupplierOrders, scheduleSupplierOrder } from '@/services/api'
 
 const showClosed = ref(false)
-const orders = useAsync(() => listSupplierOrders(showClosed.value))
+const orders = useAsync(() => listSupplierOrders(showClosed.value), () => `pedidos:${showClosed.value}`)
 
 // Today in Costa Rica, the earliest day an order can be scheduled for.
 const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Costa_Rica' })

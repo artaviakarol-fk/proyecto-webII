@@ -86,3 +86,12 @@ Qué se cambió:
 4. **Compresión de la respuesta.** Caddy comprime con zstd además de gzip.
 
 > Los tiempos del "antes" y el "después" incluyen el costo de leer archivos desde la carpeta de Windows. En el VPS (Linux, sin carpeta montada) la API ya respondía en unos 25 ms, así que ahí la mejora que más se nota es la de las fotos.
+
+### Moverse entre pantallas
+
+Al saltar de Ventas a Fiado o a Bodega se notaban dos pausas:
+
+1. **La pantalla se bajaba la primera vez que se abría.** Todas las pantallas se cargan "perezosas" (cada una es un archivo aparte, para que el inicio sea liviano). Ahora, cuando la persona ya entró, el cliente baja en segundo plano y de a una las pantallas que su rol puede abrir (`prefetchScreens` en `router/index.ts`), mientras el navegador está libre. Al llegar a ellas, ya están.
+2. **Cada pantalla arrancaba en blanco con "Cargando…".** `useAsync` ahora puede recordar el último dato de cada consulta (`composables/useAsync.ts`): al volver a una pantalla se muestra lo último que se vio y, un instante después, los datos frescos lo reemplazan. Siempre se vuelve a pedir al servidor, así que nada queda desactualizado. Se usa en Caja, Ventas, Fiado, Bodega, Pedidos, Cierre diario y Tienda. Esa memoria se borra al cerrar o abrir sesión, para que una cuenta nunca vea lo que cargó otra.
+
+> En desarrollo (`npm run dev`) Vite prepara cada archivo la primera vez que se pide, y en Windows eso es lento. Para una demostración fluida: `npm run build` y luego `npm run preview` (puerto 4173), que sirve la aplicación ya empaquetada.

@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
+import { clearAsyncCache } from '@/composables/useAsync'
 import * as api from '@/services/api'
 import { setUnauthorizedHandler, tokenStorage } from '@/services/http'
 import type { Ability, CurrentUser } from '@/services/types'
@@ -19,6 +20,7 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   function clear(): void {
+    clearAsyncCache()
     tokenStorage.clear()
     hasToken.value = false
     user.value = null
@@ -26,6 +28,7 @@ export const useSessionStore = defineStore('session', () => {
 
   async function login(correo: string, contrasena: string): Promise<void> {
     const result = await api.login(correo, contrasena)
+    clearAsyncCache()
     tokenStorage.set(result.token)
     hasToken.value = true
     try {
