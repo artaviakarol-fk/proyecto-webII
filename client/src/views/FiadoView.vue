@@ -10,7 +10,7 @@ import type { Customer } from '@/services/types'
 import { formatMoney } from '@/utils/money'
 
 const search = ref('')
-const customers = useAsync(() => listCustomers(search.value || undefined))
+const customers = useAsync(() => listCustomers(search.value || undefined), () => `fiado:clientes:${search.value}`)
 const customersPager = usePager(() => customers.data.value ?? [])
 
 // One customer is worked on at a time: what is typed, what is being sent and what the API answered.

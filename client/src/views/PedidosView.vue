@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import CalendarLink from '@/components/CalendarLink.vue'
 import StateBox from '@/components/StateBox.vue'
@@ -7,7 +8,7 @@ import { useAsync } from '@/composables/useAsync'
 import { closeSupplierOrder, listSupplierOrders, scheduleSupplierOrder } from '@/services/api'
 
 const showClosed = ref(false)
-const orders = useAsync(() => listSupplierOrders(showClosed.value))
+const orders = useAsync(() => listSupplierOrders(showClosed.value), () => `pedidos:${showClosed.value}`)
 
 // Today in Costa Rica, the earliest day an order can be scheduled for.
 const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Costa_Rica' })
@@ -51,12 +52,17 @@ async function schedule() {
   }
 }
 
+// The supplier of the order just received: its merchandise still has to be added to the stock in Bodega.
+const received = ref<string | null>(null)
+
 /** Marks the order as received or cancels it; its pending reminders are discarded. */
-async function close(orderId: string, how: 'recibido' | 'cancelar') {
+async function close(orderId: string, how: 'recibido' | 'cancelar', proveedor: string) {
   busy.value = true
   message.value = null
+  received.value = null
   try {
     await closeSupplierOrder(orderId, how)
+    if (how === 'recibido') received.value = proveedor
     await orders.run()
   } catch (e) {
     message.value = { kind: 'error', text: e instanceof Error ? e.message : 'No se pudo cambiar el pedido' }
@@ -94,6 +100,10 @@ onMounted(orders.run)
         <h2>{{ showClosed ? 'Todos los pedidos' : 'Próximos pedidos' }}</h2>
         <button type="button" class="sm" @click="toggleClosed">{{ showClosed ? 'Ver solo los próximos' : 'Ver también los cerrados' }}</button>
       </div>
+      <p v-if="received" class="ok" role="status">
+        Pedido de {{ received }} recibido. Falta sumar la mercadería al inventario.
+        <RouterLink :to="{ path: '/bodega', query: { tab: 'entrada', proveedor: received } }">Registrar la mercadería</RouterLink>
+      </p>
       <StateBox
         :loading="orders.loading.value && !orders.data.value"
         :error="orders.error.value"
@@ -125,8 +135,8 @@ onMounted(orders.run)
                 </td>
                 <td class="actions">
                   <template v-if="o.estado === 'programado'">
-                    <button type="button" class="sm" :disabled="busy" @click="close(o.id, 'recibido')">Recibido</button>
-                    <button type="button" class="sm" :disabled="busy" @click="close(o.id, 'cancelar')">Cancelar</button>
+                    <button type="button" class="sm" :disabled="busy" @click="close(o.id, 'recibido', o.proveedor)">Recibido</button>
+                    <button type="button" class="sm" :disabled="busy" @click="close(o.id, 'cancelar', o.proveedor)">Cancelar</button>
                   </template>
                 </td>
               </tr>
@@ -147,7 +157,8 @@ onMounted(orders.run)
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 0.65rem 0.5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
 .block-small { display: block; }
-.actions { display: flex; gap: 0.4rem; }
+.actions { white-space: nowrap; }
+.actions button + button { margin-left: 0.4rem; }
 .chip { margin-left: 0.3rem; padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--verde-suave); color: var(--verde-oscuro); font-size: 0.75rem; }
 .ok { color: var(--verde-medio); font-weight: 600; }
 .cal-state { font-size: 0.8rem; white-space: nowrap; }

@@ -1,11 +1,31 @@
-# Caddy recibe las peticiones HTTPS y se las pasa a la API de Laravel.
+# Caddy recibe las peticiones HTTPS y reparte el tráfico:
+#   - el tablero en vivo (websocket de Reverb),
+#   - la API de Laravel y su documentación,
+#   - y todo lo demás es el cliente web (la aplicación de Vue), que está construido en /srv.
 # El dominio sale de la variable DOMAIN del archivo .env (por ejemplo 51-79-10-20.sslip.io).
 {$DOMAIN} {
-	encode gzip
+	encode zstd gzip
 
 	# Tablero en vivo: el websocket (/app/...) y la API de Reverb (/apps/...) van al servidor de Reverb.
 	@reverb path /app/* /apps/*
-	reverse_proxy @reverb reverb:8080
+	handle @reverb {
+		reverse_proxy reverb:8080
+	}
 
-	reverse_proxy api:8000
+	# La API y su documentación.
+	@api path /api/* /docs /docs/*
+	handle @api {
+		reverse_proxy api:8000
+	}
+
+	# El cliente web: los archivos construidos; cualquier otra ruta abre index.html y la aplicación decide.
+	handle {
+		root * /srv
+		@versionados path /assets/*
+		header @versionados Cache-Control "public, max-age=31536000, immutable"
+		@indice path /index.html
+		header @indice Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
 }

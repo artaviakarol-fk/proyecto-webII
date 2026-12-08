@@ -39,10 +39,16 @@ onMounted(statement.run)
 
 <style scoped>
 .prepaid { position: relative; }
-.chip-saldo { background: var(--verde-suave); color: var(--verde-oscuro); border: 0; border-radius: var(--r-pill); padding: 0.4rem 0.9rem; }
+.chip-saldo { background: var(--verde-medio); color: #fff; border: 0; border-radius: var(--r-pill); padding: 0.4rem 0.9rem; }
+.chip-saldo:hover:not(:disabled) { background: var(--verde-medio); color: #fff; }
+html[data-contrast] .chip-saldo { background: #ffe600; color: #000; }
 .history { position: absolute; right: 0; top: calc(100% + 0.4rem); width: min(360px, 90vw); z-index: 5; }
 ul { list-style: none; margin: 0; padding: 0; }
-li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid var(--border); }
+li { display: flex; justify-content: space-between; align-items: baseline; gap: 0.8rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+li > span { flex: 1 1 auto; min-width: 0; }
+li > b { flex: 0 0 auto; white-space: nowrap; }
 .in { color: var(--verde-medio); }
+[data-theme='dark'] .in { color: #74c69d; }
+[data-theme='dark'] .out { color: #f4a3a3; }
 .out { color: var(--bad); }
 </style>

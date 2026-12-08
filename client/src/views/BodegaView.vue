@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 
 import PagerBar from '@/components/PagerBar.vue'
 import StateBox from '@/components/StateBox.vue'
@@ -10,8 +11,8 @@ import { usePager } from '@/composables/usePager'
 import { formatMoney } from '@/utils/money'
 
 const search = ref('')
-const products = useAsync(() => listProducts(search.value || undefined))
-const expired = useAsync(listExpired)
+const products = useAsync(() => listProducts(search.value || undefined), () => `bodega:productos:${search.value}`)
+const expired = useAsync(listExpired, () => 'bodega:vencidos')
 
 // The screen is split in tabs, so nothing needs scrolling to reach it.
 type Tab = 'inventario' | 'reposicion' | 'entrada' | 'vencidos'
@@ -19,7 +20,7 @@ const tab = ref<Tab>('inventario')
 
 // Reposición sugerida: what to order, from the paid sales of the last days.
 const restockDays = ref(30)
-const restock = useAsync(() => getRestock(restockDays.value))
+const restock = useAsync(() => getRestock(restockDays.value), () => `bodega:reposicion:${restockDays.value}`)
 const restockItems = computed(() => restock.data.value?.productos ?? [])
 const topSellers = computed(() => restock.data.value?.mas_vendidos ?? [])
 /** Bars of the best sellers: each one is as long as its units compared with the best seller. */
@@ -51,6 +52,13 @@ interface Line {
   costo: number | null
 }
 const proveedor = ref('')
+
+// Coming from a received order (Pedidos): open the entry form with its supplier already written.
+const route = useRoute()
+if (route?.query.tab === 'entrada') {
+  tab.value = 'entrada'
+  proveedor.value = String(route.query.proveedor ?? '')
+}
 const fecha = ref(today())
 const lines = ref<Line[]>([{ productId: '', cantidad: null, costo: null }])
 

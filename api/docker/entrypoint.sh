@@ -22,4 +22,10 @@ fi
 # Migraciones contra PostgreSQL
 php artisan migrate --database=pgsql_admin --force
 
+# En producción se guardan ya armadas la configuración, las rutas y los eventos, para que cada petición no tenga que
+# leerlas de nuevo. En local no: ahí el código cambia seguido y la caché mostraría una versión vieja.
+if [ "${APP_ENV:-local}" = "production" ]; then
+    php artisan config:cache && php artisan route:cache && php artisan event:cache || echo "caché omitida"
+fi
+
 exec "$@"

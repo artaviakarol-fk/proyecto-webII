@@ -8,7 +8,7 @@ import { dailyClosing } from '@/services/api'
 import { formatMoney } from '@/utils/money'
 
 const fecha = ref('')
-const { data, loading, error, run } = useAsync(() => dailyClosing(fecha.value || undefined))
+const { data, loading, error, run } = useAsync(() => dailyClosing(fecha.value || undefined), () => `cierre:${fecha.value}`)
 
 const methods = computed(() => {
   const totals = data.value?.totales
@@ -66,10 +66,18 @@ watch(fecha, run)
 </template>
 
 <style scoped>
-table { border-collapse: collapse; width: min(100%, 360px); margin-top: 0.5rem; }
-th { text-align: left; padding: 0.4rem 1rem 0.4rem 0; }
-td { text-align: right; }
-.total { border-top: 2px solid var(--border); font-weight: 700; }
+/* The closing is a narrow report: the card is centered and the tables fill it, so no dead space is left at the sides. */
+.card { max-width: 640px; margin-inline: auto; }
+h1 { text-align: center; }
+label { display: flex; align-items: center; justify-content: center; gap: 0.6rem; }
+.muted { text-align: center; }
+table { border-collapse: collapse; width: 100%; margin-top: 0.5rem; }
+/* The lines go on the rows, so they reach both edges of the table. */
+tr { border-bottom: 1px solid var(--border); }
+th, td { border-bottom: 0; padding: 0.55rem 0; }
+th { text-align: left; }
+td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.total { font-weight: 700; }
 .aparte { margin-top: 1rem; }
 .nota { font-size: 0.85rem; margin-top: 0.25rem; }
 </style>

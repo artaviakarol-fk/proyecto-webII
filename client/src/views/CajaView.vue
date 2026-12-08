@@ -17,14 +17,14 @@ type Datafono = 'esperando' | 'aprobada' | 'rechazada'
 const MAX_TEXT = 500
 
 const search = ref('')
-const products = useAsync(() => api.listProducts(search.value))
+const products = useAsync(() => api.listProducts(search.value), () => `caja:productos:${search.value}`)
 // The till shows a few products at a time; a new search starts again from the first page.
 const productsPager = usePager(() => products.data.value ?? [])
 watch(
   () => products.data.value,
   () => productsPager.setPage(1),
 )
-const customers = useAsync(() => api.listCustomers())
+const customers = useAsync(() => api.listCustomers(), () => 'caja:clientes')
 
 const dictation = ref('')
 const drafted = ref<SaleDraft | null>(null)

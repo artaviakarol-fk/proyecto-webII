@@ -63,11 +63,12 @@ describe('PedidosView', () => {
 
   it('marks an order as received', async () => {
     api.closeSupplierOrder.mockResolvedValue({ ...order, estado: 'recibido' })
-    const w = mount(PedidosView)
+    const w = mount(PedidosView, { global: { stubs: { RouterLink: true } } })
     await flushPromises()
     await w.findAll('button').find((b) => b.text() === 'Recibido')!.trigger('click')
     await flushPromises()
     expect(api.closeSupplierOrder).toHaveBeenCalledWith('o1', 'recibido')
+    expect(w.text()).toContain('Falta sumar la mercadería al inventario')
   })
 })
 
