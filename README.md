@@ -56,7 +56,7 @@ El enunciado está pensado para un sistema de reservas de servicios, pero nuestr
 | Permisos por rol | Cuatro roles: administrador (`administrar`, `caja`, `inventario`), cajero (`caja`), bodeguero (`inventario`) y cliente (`comprar`). Cada ruta exige su habilidad y responde `403` si no la tiene. El registro público siempre crea el rol cliente | `PermisosRolTest` (matriz de rutas por rol) |
 | Permisos por propiedad del recurso | Un cliente solo ve y cancela **sus** reservas y solo consulta el pago de **sus** compras; las ajenas responden `404` | `ReservationsTest`, `PurchasesTest` |
 | Aislamiento entre negocios que resiste intentos de burlarlo | El negocio sale del token, nunca de la petición, y PostgreSQL filtra cada tabla con Row Level Security. Pedir un recurso de otro negocio responde `404` | [Sesión y aislamiento](#sesión-y-aislamiento-por-negocio) |
-| **Cobro confirmado por webhook:** verifica el origen | ONVO: el secreto del encabezado `X-Webhook-Secret` se compara en tiempo constante (`hash_equals`). PayPal: la firma se verifica con `verify-webhook-signature`. Una notificación sin prueba responde `401` | `POST /webhooks/pagos/{negocio}` y `/webhooks/pagos/{negocio}/{pasarela}` |
+| **Cobro confirmado por webhook:** verifica el origen | ONVO: la firma del encabezado `X-Onvo-Signature` (HMAC-SHA256 de «tiempo.cuerpo» con el secreto `whsec_`, tolerancia de 5 minutos) o, en el formato anterior, el secreto de `X-Webhook-Secret`; siempre en tiempo constante (`hash_equals`). PayPal: la firma se verifica con `verify-webhook-signature`. Una notificación sin prueba responde `401` | `POST /webhooks/pagos/{negocio}` y `/webhooks/pagos/{negocio}/{pasarela}` |
 | Es idempotente | Cada evento se guarda en `webhook_eventos`; si el proveedor lo reenvía, se procesa una sola vez | `PaymentWebhookTest` |
 | El estado coincide con el del proveedor | El estado del pago nunca se toma de la notificación ni del navegador: la API se lo pregunta a la pasarela. La compra del cliente une **reserva → venta → pago → webhook** | `PaymentWebhookTest`, `POST /compras` |
 | **Cliente que consume la API:** reserva y paga | El cliente se registra, ve el catálogo con fotos, reserva por 15 minutos con control de concurrencia ("Comprar") y paga eligiendo ONVO o PayPal. El personal tiene caja, ventas, fiado, bodega y cierre diario | [`client/`](client/) |
@@ -65,6 +65,27 @@ El enunciado está pensado para un sistema de reservas de servicios, pero nuestr
 | **Funcionalidad de IA:** datos estructurados | El cajero escribe la venta en texto libre y Gemini devuelve JSON con un esquema fijo (`responseSchema`) | `POST /ventas/borrador-ia`, botón "Dictar venta" en la caja |
 | Validados antes de usarse | La respuesta se vuelve a validar y se contrasta con el catálogo, el stock y el límite de fiado. Es solo un borrador: la venta no se registra hasta que el cajero presiona **Cobrar** | `SaleDraftFromTextTest` |
 | El sistema sigue funcionando si el proveedor falla | Si Gemini no responde se prueban los modelos de respaldo (`GEMINI_FALLBACK_MODELS`) y, si todos fallan, la API responde un `503` controlado y la venta se registra a mano | `SaleDraftFromTextTest` |
+
+## Entrega final: qué entregamos y cómo se relaciona con el enunciado
+
+| El enunciado pide | En el Minisúper Teresita | Dónde verlo |
+|---|---|---|
+| Bonos prepagados | Saldo prepagado del cliente, que nunca queda negativo | `SaldoConcurrenciaTest` |
+| Lista de espera | Fila por producto agotado: al entrar mercadería se aparta para el primero y, si la oferta vence, pasa al siguiente | `ListaEsperaTest` |
+| Recordatorios y expiración en cola | Recordatorios de pedidos a proveedores y vencimiento de reservas | `RecordatoriosPedidosTest`, `VencimientoReservasTest` |
+| Agenda en vivo | Tablero del negocio que se actualiza sin recargar (Reverb) | `TableroEnVivoTest` |
+| Funcionalidad de IA | "Dictar venta": texto libre convertido en un borrador validado | [docs/ia-evaluacion.md](docs/ia-evaluacion.md) |
+| Observabilidad | Ruta de salud, panel de operación y registro con contexto | [docs/observabilidad.md](docs/observabilidad.md) |
+| Auditoría atendida | Cinco hallazgos respondidos, con su pull request y sus pruebas | [docs/auditoria-recibida.md](docs/auditoria-recibida.md) |
+
+### Pruebas manuales en el sistema desplegado
+
+Además de las pruebas automáticas, el equipo probó en https://15-235-92-245.sslip.io:
+
+| Qué se probó | Cómo | Resultado |
+|---|---|---|
+| Funcionalidad de IA ("Dictar venta") | Desde la caja del sistema publicado | Funcionó |
+| Tablero en vivo | Con varias cuentas de cliente creadas en el sistema publicado | El tablero se actualizó en vivo |
 
 ## Puesta en marcha
 
@@ -118,6 +139,7 @@ Después del primer despliegue, cada vez que el CI de `main` termina en verde, e
 
 **Sistema desplegado:**
 
+- Aplicación web: https://15-235-92-245.sslip.io
 - API: https://15-235-92-245.sslip.io/api/v1
 - Documentación: https://15-235-92-245.sslip.io/docs/api
 - Salud: https://15-235-92-245.sslip.io/api/v1/health
@@ -227,7 +249,7 @@ Copie `api/.env.example` a `api/.env` y llene solo las de la pasarela que va a u
 | `ONVO_SINPE_NUMBER` | Número que se muestra para transferir por SINPE Móvil (opcional) |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | Credenciales de la app REST del sandbox: developer.paypal.com → *Apps & Credentials* |
 | `PAYPAL_COLONES_PER_DOLLAR` | Tipo de cambio para convertir el total a USD (PayPal no cobra colones). Ej.: `456.32` |
-| `PAYPAL_RETURN_URL`, `PAYPAL_CANCEL_URL` | A dónde vuelve el comprador después de aprobar o cancelar en PayPal (opcionales) |
+| `PAYPAL_RETURN_URL`, `PAYPAL_CANCEL_URL` | A dónde vuelve el comprador después de aprobar o cancelar en PayPal. Opcionales en local; **obligatorias en el servidor** (ver [despliegue](docs/despliegue.md#pagos-en-el-servidor)) |
 
 ### Cambiar de pasarela
 
@@ -367,5 +389,8 @@ Este proyecto se desarrolla con asistencia de IA (Claude, de Anthropic). Su uso 
 | Observabilidad: panel de operación, salud de la cola y contexto en los logs (#37) | Código, pruebas, tarjeta «Operación» del cliente web y `docs/observabilidad.md` generados con asistencia de IA (Claude) | Revisado en el PR por la otra integrante; 2122 pruebas, Pint y PHPStan nivel 8 en verde; `OperationsPanelTest` y `LogContextTest` comprueban que solo el superadmin ve el panel y que los registros llevan el usuario, la ruta y la cola; la tarjeta se probó contra el VPS real |
 | Pruebas de caminos críticos y mapa de criterios (#39) | Documento `docs/pruebas-caminos-criticos.md` generado con asistencia de IA (Claude); cada criterio del issue apunta a la prueba que lo demuestra | Revisado en el PR por la otra integrante; las pruebas del mapa corren en el CI contra PostgreSQL con las políticas RLS activas; Pint y PHPStan nivel 8 en verde |
 | Despliegue automatizado con respaldo y vuelta atrás (#38) | Scripts `desplegar.sh` y `volver-atras.sh`, flujo de GitHub Actions por SSH y `docs/despliegue.md` generados con asistencia de IA (Claude); la integrante creó la llave de despliegue y los secrets en GitHub | Revisado en el PR por la otra integrante; el script se ejecutó en el VPS real: respaldo de la base, reconstrucción, recreación de la API, la cola, el scheduler y Reverb, y espera de la ruta de salud hasta quedar sana; el flujo de Actions se prueba tras el merge a `main` |
+| Fotos reales y nombres del catálogo de demostración (#181) | Cambios en el seeder y en las imágenes hechos con asistencia de IA (Claude); las integrantes aportaron las fotos | Revisado y aprobado en el PR por la otra integrante; CI en verde |
+| Aviso y enlace de un pedido recibido a la entrada de mercadería (#185) | Código y prueba generados con asistencia de IA (Claude) | Revisado y aprobado en el PR por la otra integrante; pruebas del cliente en verde |
+| Cliente web servido por Caddy en el servidor (#186) | Archivos de Docker y Caddy generados con asistencia de IA (Claude) | Revisado y aprobado en el PR por la otra integrante; la aplicación abre en la dirección pública |
 
 Esta tabla se actualiza conforme avanza el proyecto. Cada integrante debe poder explicar y modificar cualquier parte del código.

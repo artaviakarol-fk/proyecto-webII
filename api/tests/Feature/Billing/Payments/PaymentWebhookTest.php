@@ -79,6 +79,46 @@ final class PaymentWebhookTest extends TestCase
         $this->assertDatabaseHas('webhook_eventos', ['proveedor' => 'onvo', 'evento_id' => 'payment-intent.succeeded:intent_1', 'negocio_id' => $this->negocio->id]);
     }
 
+    /** The signed format of ONVO (X-Onvo-Signature, payment_intent, data.object) confirms the payment like the older one. */
+    public function test_a_signed_notification_confirms_the_payment_and_closes_the_sale(): void
+    {
+        $this->providerSays('succeeded');
+        $raw = (string) json_encode(['id' => 'evt_1', 'type' => 'payment_intent.succeeded', 'data' => ['object' => ['id' => 'intent_1', 'status' => 'succeeded']]]);
+
+        $this->notifySigned($raw, $this->signature($raw, now()->getTimestamp()))
+            ->assertOk()
+            ->assertJsonPath('estado', 'procesado');
+
+        $this->scopeQueriesTo($this->negocio->id);
+        $this->assertDatabaseHas('pagos', ['venta_id' => $this->saleId, 'estado' => 'pagado']);
+        $this->assertDatabaseHas('ventas', ['id' => $this->saleId, 'estado' => 'cobrada']);
+        $this->assertDatabaseHas('webhook_eventos', ['proveedor' => 'onvo', 'evento_id' => 'payment_intent.succeeded:intent_1']);
+    }
+
+    /** A signed notification with a wrong signature, or one that is too old, is refused with 401 and changes nothing. */
+    public function test_a_signed_notification_that_does_not_check_out_is_refused(): void
+    {
+        $this->providerSays('succeeded');
+        $raw = (string) json_encode(['id' => 'evt_1', 'type' => 'payment_intent.succeeded', 'data' => ['object' => ['id' => 'intent_1']]]);
+
+        $this->notifySigned($raw, 't='.now()->getTimestamp().',v1='.str_repeat('a', 64))->assertUnauthorized();
+        $this->notifySigned($raw, $this->signature($raw, now()->getTimestamp() - 600))->assertUnauthorized();
+
+        $this->scopeQueriesTo($this->negocio->id);
+        $this->assertDatabaseHas('pagos', ['venta_id' => $this->saleId, 'estado' => 'pendiente']);
+        $this->assertDatabaseCount('webhook_eventos', 0);
+    }
+
+    /** The test event of "Probar conexión" is signed too and answered 200 without touching any payment. */
+    public function test_the_connection_test_event_is_answered_ok(): void
+    {
+        $raw = (string) json_encode(['id' => 'evt_test', 'type' => 'webhook_endpoint.test', 'data' => ['object' => ['id' => 'we_1']]]);
+
+        $this->notifySigned($raw, $this->signature($raw, now()->getTimestamp()))
+            ->assertOk()
+            ->assertJsonPath('estado', 'ignorado');
+    }
+
     /** A notification without the secret, or with another one, is refused with 401 and changes nothing. */
     public function test_a_notification_that_is_not_proved_is_refused(): void
     {
@@ -191,5 +231,21 @@ final class PaymentWebhookTest extends TestCase
     {
         return $this->withHeaders($secret === null ? [] : ['X-Webhook-Secret' => $secret])
             ->postJson('/api/v1/webhooks/pagos/'.($negocioId ?? $this->negocio->id), $body);
+    }
+
+    /** The X-Onvo-Signature header: "t=<seconds>,v1=<HMAC-SHA256 of '<t>.<raw body>' with the secret>". */
+    private function signature(string $raw, int $time): string
+    {
+        return 't='.$time.',v1='.hash_hmac('sha256', $time.'.'.$raw, self::SECRET);
+    }
+
+    /** Send the raw body as it is, because the signature covers its exact bytes. */
+    private function notifySigned(string $raw, string $signature): TestResponse
+    {
+        return $this->call('POST', '/api/v1/webhooks/pagos/'.$this->negocio->id, [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_ONVO_SIGNATURE' => $signature,
+        ], $raw);
     }
 }

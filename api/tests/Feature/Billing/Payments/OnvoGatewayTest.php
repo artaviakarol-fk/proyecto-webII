@@ -188,6 +188,42 @@ final class OnvoGatewayTest extends TestCase
         $this->assertFalse(new OnvoGateway(self::KEY, self::BASE)->verifyWebhook('{}', ['x-webhook-secret' => '']), 'Without a configured secret nothing is accepted.');
     }
 
+    /** The signed format: v1 is the HMAC-SHA256 of "<t>.<raw body>" with the whsec_ secret; the delivery must be recent. */
+    public function test_the_signature_of_the_webhook_is_checked(): void
+    {
+        $this->travelTo('2026-12-08 13:08:06');
+        $gateway = new OnvoGateway(self::KEY, self::BASE, 'whsec_test');
+        $body = '{"type":"payment_intent.succeeded","data":{"object":{"id":"intent_1"}}}';
+        $at = now()->getTimestamp();
+        $signed = fn (int $time): string => 't='.$time.',v1='.hash_hmac('sha256', $time.'.'.$body, 'whsec_test');
+
+        $this->assertTrue($gateway->verifyWebhook($body, ['x-onvo-signature' => $signed($at)]));
+        $this->assertTrue($gateway->verifyWebhook($body, ['x-onvo-signature' => 't='.$at.',v1=not-the-one,v1='.explode('v1=', $signed($at))[1]]), 'During a rotation one of the two v1 is enough.');
+        $this->assertTrue($gateway->verifyWebhook($body, ['x-onvo-signature' => $signed($at - 299)]));
+        $this->assertFalse($gateway->verifyWebhook($body.' ', ['x-onvo-signature' => $signed($at)]), 'Any change of the body breaks the signature.');
+        $this->assertFalse($gateway->verifyWebhook($body, ['x-onvo-signature' => $signed($at - 301)]), 'A delivery of more than five minutes ago is refused.');
+        $this->assertFalse($gateway->verifyWebhook($body, ['x-onvo-signature' => $signed($at + 301)]));
+        $this->assertFalse($gateway->verifyWebhook($body, ['x-onvo-signature' => 't='.$at.',v1='.str_repeat('0', 64)]));
+        $this->assertFalse($gateway->verifyWebhook($body, ['x-onvo-signature' => 'v1='.explode('v1=', $signed($at))[1]]), 'Without the time there is nothing to check.');
+        $this->assertFalse($gateway->verifyWebhook($body, ['x-onvo-signature' => 'garbage', 'x-webhook-secret' => 'whsec_test']), 'A bad signature is not rescued by the old header.');
+        $this->assertFalse(new OnvoGateway(self::KEY, self::BASE)->verifyWebhook($body, ['x-onvo-signature' => $signed($at)]), 'Without a configured secret nothing is accepted.');
+    }
+
+    /** Both formats are read: the signed one (payment_intent, data.object) and the older one (payment-intent, data). */
+    public function test_both_formats_of_the_webhook_are_read(): void
+    {
+        $signed = $this->gateway()->parseWebhook('{"id":"evt_1","type":"payment_intent.succeeded","data":{"object":{"id":"intent_1"}}}');
+        $older = $this->gateway()->parseWebhook('{"type":"payment-intent.succeeded","data":{"id":"intent_1"}}');
+
+        $this->assertNotNull($signed);
+        $this->assertNotNull($older);
+        $this->assertSame('payment_intent.succeeded:intent_1', $signed->id);
+        $this->assertSame('intent_1', $signed->reference->value);
+        $this->assertSame('payment-intent.succeeded:intent_1', $older->id);
+        $this->assertNull($this->gateway()->parseWebhook('{"type":"webhook_endpoint.test","data":{"object":{"id":"x"}}}'));
+        $this->assertNull($this->gateway()->parseWebhook('not json'));
+    }
+
     /** Only test keys are accepted: any key without the test prefix is refused, so no real money while the course lasts. */
     public function test_a_key_that_is_not_a_test_key_is_refused(): void
     {
