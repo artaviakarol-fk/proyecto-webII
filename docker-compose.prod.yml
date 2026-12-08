@@ -55,7 +55,18 @@ services:
     ports: !reset []
 
   caddy:
-    image: caddy:2
+    # Caddy con el cliente web adentro (Caddy.Dockerfile): se construye al desplegar, con la clave y el dominio de este .env.
+    build:
+      context: .
+      dockerfile: Caddy.Dockerfile
+      args:
+        VITE_REVERB_APP_KEY: ${REVERB_APP_KEY:?Define REVERB_APP_KEY en el archivo .env}
+        VITE_REVERB_HOST: ${DOMAIN:?Define DOMAIN en el archivo .env}
+        VITE_REVERB_PORT: "443"
+        VITE_REVERB_SCHEME: https
+        # El negocio donde se registran los clientes nuevos (por defecto, Minisúper Teresita de los datos de demostración).
+        VITE_NEGOCIO_ID: ${NEGOCIO_REGISTRO_ID:-019a0000-0000-7000-8000-000000000001}
+    image: minisuper-caddy
     restart: unless-stopped
     ports:
       - "80:80"

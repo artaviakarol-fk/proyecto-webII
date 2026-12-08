@@ -1,0 +1,12 @@
+# Lo que el contexto de la raíz no debe copiar a las imágenes (Caddy.Dockerfile).
+.git
+client/node_modules
+client/dist
+client/.env
+client/.env.*
+!client/.env.example
+client/e2e
+client/test-results
+client/playwright-report
+api
+docs
