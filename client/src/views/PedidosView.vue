@@ -157,7 +157,8 @@ onMounted(orders.run)
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 0.65rem 0.5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
 .block-small { display: block; }
-.actions { display: flex; gap: 0.4rem; }
+.actions { white-space: nowrap; }
+.actions button + button { margin-left: 0.4rem; }
 .chip { margin-left: 0.3rem; padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--verde-suave); color: var(--verde-oscuro); font-size: 0.75rem; }
 .ok { color: var(--verde-medio); font-weight: 600; }
 .cal-state { font-size: 0.8rem; white-space: nowrap; }
