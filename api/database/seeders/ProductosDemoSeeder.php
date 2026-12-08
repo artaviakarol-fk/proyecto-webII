@@ -80,8 +80,38 @@ final class ProductosDemoSeeder extends Seeder
         }
     }
 
-    /** Hashes of the demo drawings that real photos replaced: a product that still has one gets the new photo. */
+    /** Hashes of the demo images that lighter ones replaced (the first drawings and the heavy PNG photos): a product that still has one gets the new photo. */
     private const array OLD_DRAWINGS = [
+        '884744ed94117cea2d86f524531e98c6e098de65c4a56fa85d8332ca5922437a',
+        '5bd47d928bca317872c0b6f84e1d271bc6fedeaa87894fae4934f875b8a85111',
+        'b2e3ab2e2f15f946376cc5849e11100bbcca1fb1c60cd7b56718b83607578207',
+        'e34129138825e85ecb4e5a3b43e20280e8271343e5e948596e8067fac789986c',
+        '1bf11c13122b6f3f7179a5c344b150a090920131ec9bbe77d507fbb841b728f2',
+        '84023a7ec4155eab72cc7d43a62b5d1d7465bfd9a5d9db97ab29f387ea7dc7ca',
+        'ebc385e7b518cea9209ef4869cf893738da3039d301ac9664e6c90b4f693eccb',
+        'e38b6c16726e77a1889f354d2db0fa8780b5e51a756e6630113378bc6b040661',
+        '3dafbb6ed37b072670c5c0752b5b250464693e4bbb8eb29c6c980a0e681a9ec2',
+        '500dee8bf4c27239042cf06a3de3afcd9d34c1e32a56e97115ddcf0c5280058f',
+        'd2d81da12fac3ca660ec94120d4393761a2b5357e4c680079f3f835a4aad6374',
+        '3d67a72f9edad7245410d6bc7673167cadb68189e6266ff73f8d6f6723218a26',
+        '054d3d04e295e7a09c60a568fed00cbab98238e64e5e09e87d61c33548cee699',
+        '40897dd8e51fc2ad0b55515960ff14fd7b2f5cfa6af59a16d96183f9c62fdc3c',
+        'bb9b0be918dab70e05f90921a910362ce523b4311a2d1a84c7e3c50906f12591',
+        'bc9a2a2f88c93d1185e8fbf91398ec751eae007e5712d47faa21b9451754b6f0',
+        'def2645be0adf00e805f690c874d5c456135ffee3bef75d4f4058311988ee6c4',
+        '2543748e85361b077df3f4698f640cdbeec6d2ca8d59d4352a29ce47c72cc77e',
+        '7c64e28904758d4ccd03e7c190290e4a8b0b728ed664337cc2560ce0f66f2cdc',
+        '73cdde3b7b05261c99588ce58d5868f70bce8bda1b224ff01a91b89838018f20',
+        'f92a75eef006f668c090ad0eb587444d289f0d012ae20703e56c4668c5c92a5b',
+        '7dc09a618241899f57a4e3e9333f3797d8655e17d37e797df0257579528970b3',
+        'a6741c3cea7cc732d2d04e8bbed45a78a6db96964804bada462e8655a754fdbb',
+        '0712628ba2cfd2dfa3f0985a6f5ad30ec933390726a526e7489110a7c7004bf8',
+        'a33f14983f811e15173f5662b7e8fbf55ed3d030bde52da736088654b65172e6',
+        '656c36a237c9b418e525e9a7a8577315bde022b793c994bec9c61b2b334c527d',
+        '664b6db21e6ad19622077fe2d19c00905c47e2f059946b8ef43452a3fe8fc2ff',
+        '1309e1658c5864d2406db96f11a4eec0df37c385ac7c6e266f738c8903afd481',
+        'c1181f0a6e8744bd1c9f75d27054ddd62d058c717775edd850e57b1d91457040',
+        '55d0ed824b8220a57de0fe499bb1afbd0fb84a02105daffd1cff3031818faedb',
         '6cfe5394186508f9b9d43e33126d125f547c1c6c185989ad0beede84b73a219a',
         '872e8b12e2cc11fbf8adecb0f1df3dafd65e3875dc787cb30343ce9f8db492b4',
         'c0287ec5a98be6b6251422093b2be540b6a6a51fab041d8ecc8fc174849527cb',
@@ -115,12 +145,12 @@ final class ProductosDemoSeeder extends Seeder
     ];
 
     /**
-     * Give the product the demo photo that matches its code (database/seeders/images/{code}.png), if it has none yet
+     * Give the product the demo photo that matches its code (database/seeders/images/{code}.webp), if it has none yet
      * or still has an old drawing. A photo that someone uploaded is never replaced.
      */
     private function attachPhoto(ProductModel $product, string $negocioId, string $code): void
     {
-        $source = __DIR__.'/images/'.$code.'.png';
+        $source = __DIR__.'/images/'.$code.'.webp';
 
         $uploaded = $product->foto_path !== null
             && ! in_array(pathinfo((string) $product->foto_path, PATHINFO_FILENAME), self::OLD_DRAWINGS, true);
@@ -129,7 +159,14 @@ final class ProductosDemoSeeder extends Seeder
             return;
         }
 
-        $path = (new DiskImageStorage)->store(ImageFolders::product(new NegocioId($negocioId), (string) $product->id), $source, 'png');
+        $storage = new DiskImageStorage;
+        $old = $product->foto_path;
+        $path = $storage->store(ImageFolders::product(new NegocioId($negocioId), (string) $product->id), $source, 'webp');
         $product->update(['foto_path' => $path]);
+
+        // The image that was replaced is no longer used: it is removed so the disk does not keep heavy copies.
+        if ($old !== null && $old !== $path) {
+            $storage->delete((string) $old);
+        }
     }
 }
