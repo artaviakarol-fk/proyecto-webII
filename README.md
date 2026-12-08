@@ -66,6 +66,27 @@ El enunciado está pensado para un sistema de reservas de servicios, pero nuestr
 | Validados antes de usarse | La respuesta se vuelve a validar y se contrasta con el catálogo, el stock y el límite de fiado. Es solo un borrador: la venta no se registra hasta que el cajero presiona **Cobrar** | `SaleDraftFromTextTest` |
 | El sistema sigue funcionando si el proveedor falla | Si Gemini no responde se prueban los modelos de respaldo (`GEMINI_FALLBACK_MODELS`) y, si todos fallan, la API responde un `503` controlado y la venta se registra a mano | `SaleDraftFromTextTest` |
 
+## Entrega final: qué entregamos y cómo se relaciona con el enunciado
+
+| El enunciado pide | En el Minisúper Teresita | Dónde verlo |
+|---|---|---|
+| Bonos prepagados | Saldo prepagado del cliente, que nunca queda negativo | `SaldoConcurrenciaTest` |
+| Lista de espera | Fila por producto agotado: al entrar mercadería se aparta para el primero y, si la oferta vence, pasa al siguiente | `ListaEsperaTest` |
+| Recordatorios y expiración en cola | Recordatorios de pedidos a proveedores y vencimiento de reservas | `RecordatoriosPedidosTest`, `VencimientoReservasTest` |
+| Agenda en vivo | Tablero del negocio que se actualiza sin recargar (Reverb) | `TableroEnVivoTest` |
+| Funcionalidad de IA | "Dictar venta": texto libre convertido en un borrador validado | [docs/ia-evaluacion.md](docs/ia-evaluacion.md) |
+| Observabilidad | Ruta de salud, panel de operación y registro con contexto | [docs/observabilidad.md](docs/observabilidad.md) |
+| Auditoría atendida | Cinco hallazgos respondidos, con su pull request y sus pruebas | [docs/auditoria-recibida.md](docs/auditoria-recibida.md) |
+
+### Pruebas manuales en el sistema desplegado
+
+Además de las pruebas automáticas, el equipo probó en https://15-235-92-245.sslip.io:
+
+| Qué se probó | Cómo | Resultado |
+|---|---|---|
+| Funcionalidad de IA ("Dictar venta") | Desde la caja del sistema publicado | Funcionó |
+| Tablero en vivo | Con varias cuentas de cliente creadas en el sistema publicado | El tablero se actualizó en vivo |
+
 ## Puesta en marcha
 
 La API se ejecuta **en local con Docker** (API + PostgreSQL) y el cliente web con Node.js (ver [Cliente web](#cliente-web)).
@@ -118,6 +139,7 @@ Después del primer despliegue, cada vez que el CI de `main` termina en verde, e
 
 **Sistema desplegado:**
 
+- Aplicación web: https://15-235-92-245.sslip.io
 - API: https://15-235-92-245.sslip.io/api/v1
 - Documentación: https://15-235-92-245.sslip.io/docs/api
 - Salud: https://15-235-92-245.sslip.io/api/v1/health
@@ -367,5 +389,8 @@ Este proyecto se desarrolla con asistencia de IA (Claude, de Anthropic). Su uso 
 | Observabilidad: panel de operación, salud de la cola y contexto en los logs (#37) | Código, pruebas, tarjeta «Operación» del cliente web y `docs/observabilidad.md` generados con asistencia de IA (Claude) | Revisado en el PR por la otra integrante; 2122 pruebas, Pint y PHPStan nivel 8 en verde; `OperationsPanelTest` y `LogContextTest` comprueban que solo el superadmin ve el panel y que los registros llevan el usuario, la ruta y la cola; la tarjeta se probó contra el VPS real |
 | Pruebas de caminos críticos y mapa de criterios (#39) | Documento `docs/pruebas-caminos-criticos.md` generado con asistencia de IA (Claude); cada criterio del issue apunta a la prueba que lo demuestra | Revisado en el PR por la otra integrante; las pruebas del mapa corren en el CI contra PostgreSQL con las políticas RLS activas; Pint y PHPStan nivel 8 en verde |
 | Despliegue automatizado con respaldo y vuelta atrás (#38) | Scripts `desplegar.sh` y `volver-atras.sh`, flujo de GitHub Actions por SSH y `docs/despliegue.md` generados con asistencia de IA (Claude); la integrante creó la llave de despliegue y los secrets en GitHub | Revisado en el PR por la otra integrante; el script se ejecutó en el VPS real: respaldo de la base, reconstrucción, recreación de la API, la cola, el scheduler y Reverb, y espera de la ruta de salud hasta quedar sana; el flujo de Actions se prueba tras el merge a `main` |
+| Fotos reales y nombres del catálogo de demostración (#181) | Cambios en el seeder y en las imágenes hechos con asistencia de IA (Claude); las integrantes aportaron las fotos | Revisado y aprobado en el PR por la otra integrante; CI en verde |
+| Aviso y enlace de un pedido recibido a la entrada de mercadería (#185) | Código y prueba generados con asistencia de IA (Claude) | Revisado y aprobado en el PR por la otra integrante; pruebas del cliente en verde |
+| Cliente web servido por Caddy en el servidor (#186) | Archivos de Docker y Caddy generados con asistencia de IA (Claude) | Revisado y aprobado en el PR por la otra integrante; la aplicación abre en la dirección pública |
 
 Esta tabla se actualiza conforme avanza el proyecto. Cada integrante debe poder explicar y modificar cualquier parte del código.
