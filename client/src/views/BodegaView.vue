@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 
 import PagerBar from '@/components/PagerBar.vue'
 import StateBox from '@/components/StateBox.vue'
@@ -51,6 +52,13 @@ interface Line {
   costo: number | null
 }
 const proveedor = ref('')
+
+// Coming from a received order (Pedidos): open the entry form with its supplier already written.
+const route = useRoute()
+if (route?.query.tab === 'entrada') {
+  tab.value = 'entrada'
+  proveedor.value = String(route.query.proveedor ?? '')
+}
 const fecha = ref(today())
 const lines = ref<Line[]>([{ productId: '', cantidad: null, costo: null }])
 
