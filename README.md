@@ -249,7 +249,7 @@ Copie `api/.env.example` a `api/.env` y llene solo las de la pasarela que va a u
 | `ONVO_SINPE_NUMBER` | Número que se muestra para transferir por SINPE Móvil (opcional) |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | Credenciales de la app REST del sandbox: developer.paypal.com → *Apps & Credentials* |
 | `PAYPAL_COLONES_PER_DOLLAR` | Tipo de cambio para convertir el total a USD (PayPal no cobra colones). Ej.: `456.32` |
-| `PAYPAL_RETURN_URL`, `PAYPAL_CANCEL_URL` | A dónde vuelve el comprador después de aprobar o cancelar en PayPal (opcionales) |
+| `PAYPAL_RETURN_URL`, `PAYPAL_CANCEL_URL` | A dónde vuelve el comprador después de aprobar o cancelar en PayPal. Opcionales en local; **obligatorias en el servidor** (ver [despliegue](docs/despliegue.md#pagos-en-el-servidor)) |
 
 ### Cambiar de pasarela
 
