@@ -37,3 +37,8 @@ __screenshots__/
 
 # Vite
 *.timestamp-*-*.mjs
+
+# Playwright
+/e2e/.auth/
+/playwright-report/
+/test-results/
