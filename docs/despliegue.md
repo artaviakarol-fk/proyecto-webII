@@ -135,6 +135,25 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 | `database: unavailable` | `docker compose ... logs db`. Si se cambiaron las contraseñas después del primer arranque, hay que borrar el volumen: `docker compose ... down -v` y volver a levantar (se pierden los datos) |
 | Error 500 | `docker compose ... logs api` |
 
+## Pagos en el servidor
+
+Además de las llaves de prueba, el `api/.env` del servidor necesita:
+
+| Variable | Valor |
+|---|---|
+| `PAYPAL_RETURN_URL` | `https://<dominio>/pago/estado` |
+| `PAYPAL_CANCEL_URL` | `https://<dominio>/pago` |
+| `PAYPAL_WEBHOOK_ID` | El id del webhook creado en la app del sandbox |
+| `ONVO_WEBHOOK_SECRET` | El secreto del webhook creado en el panel de ONVO |
+
+Sin las dos primeras, el pago con PayPal se queda cargando. Sin las dos últimas, las notificaciones se rechazan con `401`.
+
+Después de cambiar el `.env` se recrea la API, siempre con los dos archivos de Compose (sin el de producción quedan puertos abiertos y no se usa `APP_ENV=production`):
+
+```bash
+sudo docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-deps --force-recreate api
+```
+
 ## Cola de trabajos y scheduler
 
 Además de la API, Docker levanta dos contenedores con el mismo código:
