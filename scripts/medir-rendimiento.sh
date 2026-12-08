@@ -17,10 +17,14 @@ token() {
 ADMIN=$(token admin@teresita.test password)
 [ -n "$ADMIN" ] || { echo "No se pudo iniciar sesión como admin@teresita.test. ¿Está la API arriba y hecho el db:seed?"; exit 1; }
 
-CORREO="medicion$RANDOM$RANDOM@ejemplo.test"
-curl -s -o /dev/null "${JSON[@]}" -X POST "$API/negocios/$NEGOCIO/registro" \
-  -d "{\"nombre\":\"Medición\",\"correo\":\"$CORREO\",\"contrasena\":\"password123\",\"contrasena_confirmation\":\"password123\"}"
-CLIENTE=$(token "$CORREO" password123)
+# Cliente de la demo (cliente1@teresita.test); si no existe, se registra uno de prueba.
+CLIENTE=$(token cliente1@teresita.test password)
+if [ -z "$CLIENTE" ]; then
+  CORREO="medicion$RANDOM$RANDOM@ejemplo.test"
+  curl -s -o /dev/null "${JSON[@]}" -X POST "$API/negocios/$NEGOCIO/registro" \
+    -d "{\"nombre\":\"Medición\",\"correo\":\"$CORREO\",\"contrasena\":\"password123\",\"contrasena_confirmation\":\"password123\"}"
+  CLIENTE=$(token "$CORREO" password123)
+fi
 
 medir() { # medir <nombre> <token> <ruta>
   local tiempos=()
@@ -46,6 +50,15 @@ medir 'GET /vencidos' "$ADMIN" /vencidos
 medir 'GET /reportes/cierre-diario' "$ADMIN" /reportes/cierre-diario
 [ -n "$CLIENTE" ] && medir 'GET /catalogo' "$CLIENTE" /catalogo
 [ -n "$CLIENTE" ] && medir 'GET /reservas' "$CLIENTE" /reservas
+
+# La foto de un producto: tiempo de descarga y peso (es lo que más pesa en la tienda).
+if [ -n "$CLIENTE" ]; then
+  FOTO_ID=$(curl -s "${JSON[@]}" -H "Authorization: Bearer $CLIENTE" "$API/catalogo" | grep -oE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\?/foto' | head -1 | cut -c1-36)
+  if [ -n "$FOTO_ID" ]; then
+    medir 'GET /catalogo/{id}/foto' "$CLIENTE" "/catalogo/$FOTO_ID/foto"
+    printf '%-28s %8s KB   (peso de una foto)\n' 'foto: tamaño' "$(( $(curl -s -H "Authorization: Bearer $CLIENTE" "$API/catalogo/$FOTO_ID/foto" | wc -c) / 1024 ))"
+  fi
+fi
 
 INICIO=$(date +%s%N)
 token admin@teresita.test password >/dev/null

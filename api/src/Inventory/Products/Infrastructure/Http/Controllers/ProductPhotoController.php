@@ -22,6 +22,7 @@ final readonly class ProductPhotoController
     /** Send the photo of a product of the negocio; a product of another negocio answers 404. */
     public function show(string $producto, GetProductPhoto $getPhoto): StreamedResponse
     {
-        return DiskImageStorage::disk()->response($getPhoto->execute($producto));
+        // The photo changes rarely and only the logged person gets it ("private"): the browser keeps it a day and does not ask again.
+        return DiskImageStorage::disk()->response($getPhoto->execute($producto), null, ['Cache-Control' => 'private, max-age=86400']);
     }
 }
